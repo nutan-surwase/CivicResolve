@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CivicResolve — Intelligent Grievance Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="agent.css">
+</head>
+<body>
+<div id="languageWelcome" class="language-welcome">
+  <div class="welcome-card">
+    <div class="welcome-brand"><span class="brand-mark">C</span><div><b>CivicResolve</b><small>INTELLIGENT GRIEVANCE DESK</small></div></div>
+    <div class="welcome-kicker">WELCOME · स्वागत · स्वागत आहे</div>
+    <h1 id="welcomeTitle">Choose your language</h1>
+    <p id="welcomeHint">Select a language to continue. The website will adapt to your choice.</p>
+    <div class="language-choices">
+      <button class="language-choice" data-language="Marathi"><span class="language-native">मराठी</span><small>Marathi</small></button>
+      <button class="language-choice" data-language="English"><span class="language-native">English</span><small>English</small></button>
+      <button class="language-choice" data-language="Hindi"><span class="language-native">हिन्दी</span><small>Hindi</small></button>
+    </div>
+    <div class="welcome-audio"><span class="audio-pulse"></span><span id="welcomeAudioStatus">Language names will be spoken automatically when supported.</span></div>
+    <button id="welcomeSoundBtn" class="sound-enable">▶ Enable / replay voice</button>
+  </div>
+</div>
+<div id="authGate" class="auth-gate" hidden>
+  <div class="auth-card">
+    <div class="welcome-brand"><span class="brand-mark">C</span><div><b>CivicResolve</b><small>SECURE ROLE-BASED ACCESS</small></div></div>
+    <div class="auth-heading"><span class="welcome-kicker">WELCOME TO CIVICRESOLVE</span><h1>Choose how you want to continue</h1><p>Citizen services and department operations have separate secure workspaces.</p></div>
+    <div class="role-pick">
+      <button type="button" class="role-choice active" data-role-choice="citizen"><b>♙ Citizen Login</b><small>Register and track public grievances</small></button>
+      <button type="button" class="role-choice" data-role-choice="officer"><b>▣ Department Officer / Supervisor</b><small>Manage cases and department operations</small></button>
+    </div>
+    <form id="loginForm" class="auth-form">
+      <label id="loginIdLabel" for="loginIdentifier">Email / Phone</label>
+      <input id="loginIdentifier" autocomplete="username" placeholder="citizen@demo.gov" required>
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" required>
+      <label id="departmentWrap" class="hidden" for="loginDepartment">Department
+        <select id="loginDepartment"><option value="">Select department</option><option>Water Department</option><option>Electricity Department</option><option>Sanitation Department</option><option>Public Works Department</option><option>Education Department</option><option>Health Department</option><option>Grievance Redressal Officer</option><option>General Grievance Cell</option></select>
+      </label>
+      <label id="anonymousWrap" class="anonymous-toggle"><input id="anonymousMode" type="checkbox"> <span><b>Anonymous / Identity-Hiding Mode</b><small>Hide your identity in protected grievance records where supported.</small></span></label>
+      <button class="primary-btn auth-submit" type="submit">Continue securely →</button>
+      <p id="loginError" class="auth-error" role="alert"></p>
+    </form>
+    <div class="demo-login"><div><b>Quick demo login</b><small id="demoHint">Use the pre-filled citizen demo account.</small></div><button type="button" id="demoFill" class="action-btn">Quick demo login</button></div>
+    <div class="citizen-account-actions" id="citizenAccountActions"><button type="button" class="text-btn" id="showCreateCitizen">＋ Create new Citizen account</button><button type="button" class="text-btn" id="showCitizenOtpLogin">Already registered? Login with OTP</button></div>
+    <form id="citizenRegisterForm" class="auth-form citizen-extra-form hidden">
+      <h3>Create new Citizen</h3><label for="registerName">Full name</label><input id="registerName" maxlength="100" required placeholder="Your full name">
+      <label for="registerEmail">Email address</label><input id="registerEmail" type="email" required placeholder="name@example.com">
+      <label for="registerPhone">Mobile number</label><input id="registerPhone" type="tel" required placeholder="10-digit mobile number">
+      <button class="primary-btn" type="submit">Send verification OTP</button><p id="registerMessage" class="auth-error" role="status"></p>
+    </form>
+    <form id="citizenOtpForm" class="auth-form citizen-extra-form hidden">
+      <h3 id="citizenOtpTitle">Verify your OTP</h3><label for="citizenOtp">6-digit OTP</label><input id="citizenOtp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="Enter OTP">
+      <button class="primary-btn" type="submit">Verify and continue</button><p id="citizenOtpMessage" class="auth-error" role="status"></p>
+    </form>
+    <form id="citizenOtpLoginForm" class="auth-form citizen-extra-form hidden">
+      <h3>Citizen OTP Login</h3><label for="otpLoginEmail">Registered email</label><input id="otpLoginEmail" type="email" required>
+      <label for="otpLoginPhone">Registered mobile number</label><input id="otpLoginPhone" type="tel" required>
+      <button class="primary-btn" type="submit">Send login OTP</button><p id="otpLoginMessage" class="auth-error" role="status"></p>
+    </form>
+    <p class="auth-footnote">Demo credentials are for local testing only. Verification codes are delivered only through configured email or SMS providers. No OTP is displayed on this website.</p>
+  </div>
+</div>
+<div class="app-shell" id="appShell" hidden>
+<div id="postLoginLanguage" class="post-login-language" hidden role="dialog" aria-modal="true" aria-labelledby="postLoginLanguageTitle">
+  <div class="post-login-language-card">
+    <div class="welcome-brand"><span class="brand-mark">C</span><div><b>CivicResolve</b><small>LANGUAGE PREFERENCE</small></div></div>
+    <h2 id="postLoginLanguageTitle">Select your preferred language</h2>
+    <p>Choose the language for your Citizen or Officer workspace. You can change it anytime from the top bar.</p>
+    <div class="language-choices">
+      <button type="button" class="post-login-language-choice" data-language="English"><span class="language-native">English</span><small>English</small></button>
+      <button type="button" class="post-login-language-choice" data-language="Hindi"><span class="language-native">हिंदी</span><small>Hindi</small></button>
+      <button type="button" class="post-login-language-choice" data-language="Marathi"><span class="language-native">मराठी</span><small>Marathi</small></button>
+    </div>
+  </div>
+</div>
+
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">C</div><div><b>CivicResolve</b><small>INTELLIGENT GRIEVANCE DESK</small></div></div>
+  <div class="workspace-label">WORKSPACE</div>
+  <nav>
+    <button class="nav-item active" data-view="overview" data-officer-only><span>▦</span> Overview</button>
+    <button class="nav-item" data-view="complaints" data-officer-only><span>▤</span> Grievance queue <em id="queueCount">0</em></button>
+    <button class="nav-item" data-view="citizenDashboard" data-citizen-only><span>⌂</span> My dashboard</button>
+    <button class="nav-item" data-view="citizen" data-citizen-only><span>＋</span> Submit grievance</button>
+    <button class="nav-item" data-view="insights" data-officer-only><span>⌁</span> Intelligence</button>
+    <button class="nav-item" data-view="traces" data-officer-only><span>◉</span> Agent activity</button>
+    <button class="nav-item" data-view="agent" data-officer-only><span>✦</span> AI Agent Desk</button>
+  </nav>
+  <div class="sidebar-bottom"><div class="status-dot"></div><div><b>System operational</b><small>Mock environment · v1.0</small></div></div>
+</aside>
+<main class="main">
+<header class="topbar"><div><span class="crumb">Workspace</span><span class="slash">/</span><b id="pageTitle">Overview</b></div><div class="top-actions"><label class="language-switch-label" title="Change website language">🌐 <select id="languageSwitch" aria-label="Website language"><option value="Marathi">मराठी</option><option value="English" selected>English</option><option value="Hindi">हिन्दी</option></select></label><span class="live"><i></i> LIVE DEMO</span><span id="sessionRole" class="session-role">Officer</span><button id="logoutBtn" class="logout-btn" type="button">Log out</button></div></header>
+<section class="view" id="citizenDashboard">
+  <div class="page-heading"><div><div class="eyebrow">CITIZEN WORKSPACE</div><h1>Welcome to your dashboard</h1><p>Submit a public-service grievance and keep your reference number safe.</p></div><button class="primary-btn" data-goto="citizen">＋ Submit a grievance</button></div>
+  <div class="content-grid"><section class="panel"><div class="panel-heading"><div><h2>Your citizen services</h2><p>Your selected privacy preference is applied to this session.</p></div></div><div class="guardrail"><span class="check">✓</span><div><b>Secure grievance intake</b><small>Review AI-assisted details before confirming a submission.</small></div></div><div class="guardrail"><span class="check">✓</span><div><b>Anonymous mode available</b><small>Use identity-hiding mode when submitting a grievance.</small></div></div><button class="primary-btn" data-goto="citizen">Start a new grievance →</button></section><section class="panel"><div class="panel-heading"><div><h2>Need help?</h2><p>Choose voice or text in your preferred language.</p></div></div><p>Available in Marathi, Hindi and English. Keep the grievance reference ID after submission for future tracking.</p></section></div>
+  <section class="panel citizen-tracking-panel"><div class="panel-heading"><div><h2>My grievance tracking</h2><p>Track your registered complaints and status updates.</p></div><button type="button" class="action-btn" id="refreshCitizenTracking">↻ Refresh</button></div><div id="citizenTrackingList"><p class="muted">Your grievance tracking will appear here.</p></div><h3>Notifications</h3><div id="citizenNotificationList"><p class="muted">No notifications yet.</p></div><p class="muted" id="citizenDeliveryNote">In-app updates are available. Email/SMS delivery is not configured.</p></section>
+</section>
+<section class="view active" id="overview">
+  <div class="page-heading"><div><div class="eyebrow">DISTRICT OPERATIONS</div><h1>Department Officer Dashboard</h1><p>Here’s what’s happening across your grievance ecosystem.</p></div><button class="primary-btn" data-goto="complaints">View grievance queue →</button></div>
+  <div class="stat-grid">
+    <article class="stat-card"><div class="stat-top"><span>Total grievances</span><span class="stat-icon blue">▤</span></div><strong id="totalStat">—</strong><small>All recorded submissions</small></article>
+    <article class="stat-card"><div class="stat-top"><span>Awaiting action</span><span class="stat-icon amber">◷</span></div><strong id="pendingStat">—</strong><small>Assigned or under review</small></article>
+    <article class="stat-card"><div class="stat-top"><span>Human review</span><span class="stat-icon red">♧</span></div><strong id="sensitiveStat">—</strong><small>Protected cases</small></article>
+    <article class="stat-card"><div class="stat-top"><span>Resolved</span><span class="stat-icon green">✓</span></div><strong id="resolvedStat">—</strong><small>Marked resolved</small></article>
+  </div>
+  <div class="content-grid">
+    <section class="panel wide"><div class="panel-heading"><div><h2>Recent grievances</h2><p>Latest citizen submissions and agent decisions</p></div><button class="text-btn" data-goto="complaints">View queue →</button></div><div class="table-wrap"><table><thead><tr><th>REFERENCE</th><th>GRIEVANCE</th><th>DEPARTMENT</th><th>STATUS</th><th>PRIORITY</th></tr></thead><tbody id="recentRows"></tbody></table></div></section>
+    <section class="panel"><div class="panel-heading"><div><h2>Policy guardrails</h2><p>Always-on responsible AI checks</p></div><span class="shield">♢</span></div>
+      <div class="guardrail"><span class="check">✓</span><div><b>Category master enforced</b><small>Classification follows approved categories.</small></div></div>
+      <div class="guardrail"><span class="check">✓</span><div><b>Sensitive-case protection</b><small>No automatic closure or rejection.</small></div></div>
+      <div class="guardrail"><span class="check">✓</span><div><b>Human accountability</b><small>Actions are attributable and traceable.</small></div></div>
+      <div class="guardrail"><span class="check">✓</span><div><b>No silent drops</b><small>Every citizen keeps a reference ID.</small></div></div>
+    </section>
+  </div>
+  <section class="panel pipeline-panel"><div class="panel-heading"><div><h2>Agent workflow</h2><p>How CivicResolve processes an incoming complaint</p></div><span class="soft-badge">AGENTIC PIPELINE</span></div>
+  <div class="pipeline"><div class="pipe-step"><span>01</span><b>Intake agent</b><small>Voice / text</small></div><i>→</i><div class="pipe-step"><span>02</span><b>Case memory</b><small>RAG retrieval</small></div><i>→</i><div class="pipe-step"><span>03</span><b>Policy gate</b><small>Master + safety</small></div><i>→</i><div class="pipe-step"><span>04</span><b>Decision</b><small>Route / review</small></div><i>→</i><div class="pipe-step"><span>05</span><b>Action tools</b><small>API + audit</small></div></div></section>
+  <section class="officer-portal-section" id="officerPortalWorkspace">
+    <div class="portal-section-heading"><div><div class="eyebrow">SUPERVISOR CONTROL ROOM</div><h2>Officer & Supervisor Operations</h2><p>Live incident consolidation, human review, evaluation data and SLA oversight.</p></div><button class="action-btn" id="refreshOfficerPortal">↻ Refresh portal</button></div>
+    <section class="panel dataset-panel"><div class="panel-heading"><div><h2>Upload Evaluation CSVs</h2><p>Replace evaluation datasets at runtime. Rules reload and the historical retrieval index is rebuilt after validation.</p></div><span class="soft-badge">RUNTIME DATA</span></div>
+      <div class="dataset-grid">
+        <label class="dataset-drop"><b>Master Sheet</b><small>master_sheet.csv</small><input type="file" accept=".csv,text/csv" data-dataset-file="master_sheet.csv"></label>
+        <label class="dataset-drop"><b>Grievance History</b><small>grievance_history.csv</small><input type="file" accept=".csv,text/csv" data-dataset-file="grievance_history.csv"></label>
+        <label class="dataset-drop"><b>Department SLAs</b><small>department_slas.csv</small><input type="file" accept=".csv,text/csv" data-dataset-file="department_slas.csv"></label>
+        <label class="dataset-drop"><b>Talukas</b><small>talukas.csv</small><input type="file" accept=".csv,text/csv" data-dataset-file="talukas.csv"></label>
+        <label class="dataset-drop"><b>Contact Channels</b><small>contact_channels.csv</small><input type="file" accept=".csv,text/csv" data-dataset-file="contact_channels.csv"></label>
+      </div>
+      <div class="dataset-actions"><button class="primary-btn" id="uploadDatasetsBtn" type="button">Upload selected CSVs & rebuild rules</button><span id="datasetUploadStatus" role="status">No new files selected.</span></div>
+      <div class="dataset-status" id="datasetStatus">Loading active dataset counts…</div>
+    </section>
+    <div class="portal-grid">
+      <section class="panel portal-wide"><div class="panel-heading"><div><h2>Root Incidents & Consolidated Ticket Queue</h2><p>Related tickets remain individually addressable under a shared root incident.</p></div></div><div id="rootIncidentList" class="root-incident-list"><p class="muted">Loading incidents…</p></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>AI Explainability & Human Review</h2><p>Low-confidence (below threshold), sensitive and identity-hiding cases.</p></div><span class="soft-badge" id="reviewThreshold">Threshold —</span></div><div id="humanReviewList" class="review-list"><p class="muted">Loading review queue…</p></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Predictive SLA Monitor</h2><p>Deadline risk and recurring incidents, with evidence-based reason codes.</p></div><button class="text-btn" id="runSlaScan">Run SLA scan</button></div><div id="slaMonitorList" class="sla-monitor-list"><p class="muted">Loading SLA signals…</p></div></section>
+      <section class="panel"><div class="panel-heading"><div><h2>Supervisor Bottleneck Insights</h2><p>Open workload, review backlog and average case age by department.</p></div></div><div id="bottleneckList" class="bottleneck-list"><p class="muted">Loading department insights…</p></div></section>
+      <section class="panel portal-wide"><div class="panel-heading"><div><h2>Action & Webhook Logs</h2><p>Recorded DB actions, webhook delivery attempts and outbound notification events.</p></div></div><div id="officerActionLogs" class="action-log-list"><p class="muted">Loading action logs…</p></div></section>
+    </div>
+  </section>
+</section>
+<section class="view" id="complaints"><div class="page-heading"><div><div class="eyebrow">CASE MANAGEMENT</div><h1>Grievance queue</h1><p>Review, route and track every citizen case.</p></div><button class="primary-btn" data-goto="citizen">＋ New grievance</button></div><section class="panel"><div class="toolbar"><input id="searchInput" placeholder="Search reference, complaint or department…"><select id="statusFilter"><option value="">All statuses</option><option>Assigned</option><option>Human Review</option><option>In Progress</option><option>Resolved</option><option>Escalated</option></select></div><div class="table-wrap"><table><thead><tr><th>REFERENCE</th><th>DESCRIPTION</th><th>LOCATION</th><th>DEPARTMENT</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="allRows"></tbody></table></div></section></section>
+<section class="view" id="citizen"><div class="page-heading"><div><div class="eyebrow">CITIZEN SERVICES</div><h1>Submit a grievance</h1><p>Tell us what happened. We’ll help route it to the right team.</p></div><span class="soft-badge">MARATHI · HINDI · ENGLISH</span></div>
+<div class="citizen-mode-panel"><h2 id="modeHeading">How would you like to submit?</h2><p id="modeHint">Choose voice or text. Both options use the selected website language.</p><div class="mode-buttons"><button type="button" class="mode-btn" id="voiceModeBtn">🎙 <span id="voiceModeLabel">Through Voice</span></button><button type="button" class="mode-btn" id="textModeBtn">⌨ <span id="textModeLabel">Through Text</span></button></div></div>
+<div class="voice-interview panel hidden" id="voiceInterview"><div class="voice-interview-top"><div><span class="eyebrow" id="voiceStepLabel">VOICE ASSISTANT</span><h2 id="voiceQuestion">Let's register your grievance.</h2><p id="voiceInstruction">Listen to the question, then answer aloud.</p></div><span class="voice-step-count" id="voiceStepCount">Ready</span></div><div class="voice-answer" id="voiceAnswer">Your spoken answer will appear here.</div><div class="voice-interview-actions"><button type="button" class="action-btn" id="repeatQuestionBtn">🔊 Repeat question</button><button type="button" class="primary-btn" id="startAnswerBtn">Start speaking</button><button type="button" class="action-btn" id="skipVoiceBtn">Skip</button></div><p class="voice-help" id="voiceHelp">Microphone permission is required. You can review all answers in the form before submitting.</p></div>
+<div class="form-layout hidden" id="textFormLayout"><section class="panel form-panel"><form id="complaintForm"><label>Your name <input name="name" placeholder="Enter your name" value="Demo Citizen"></label><div class="two-col"><label>Preferred language<select name="language"><option>Marathi</option><option>Hindi</option><option selected>English</option></select></label><label>Location / area<input name="location" placeholder="Ward, village or landmark" required></label></div><label>Describe your concern<textarea name="description" id="complaintText" rows="5" placeholder="You can write naturally in Marathi, Hindi or English…" required></textarea></label><div class="form-foot"><button type="button" class="voice-btn" id="voiceBtn">◉ Use voice input</button><span id="voiceStatus">Voice input depends on browser support.</span></div><label>Urgency<select name="urgency"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label><div class="privacy-note"><span>♢</span><p><b>Your information is handled carefully.</b><br>Safety-sensitive complaints are sent to human review and cannot be automatically closed.</p></div><button class="primary-btn submit-btn" type="submit">Submit grievance <span>→</span></button></form></section>
+<aside class="panel side-info"><div class="info-icon">✳</div><h3>What happens next?</h3><div class="next-step"><b>01 · Understand</b><p>We extract the issue, category, location and urgency.</p></div><div class="next-step"><b>02 · Check & route</b><p>Policy checks and relevant past cases help guide routing.</p></div><div class="next-step"><b>03 · Keep you updated</b><p>You receive a reference number to track your case.</p></div><div class="mock-warning">DEMO ENVIRONMENT<br><small>Notifications and webhooks are simulated. No real contact is made.</small></div></aside></div><div id="submissionResult" class="result-card hidden"></div></section>
+<section class="view" id="insights"><div class="page-heading"><div><div class="eyebrow">PROACTIVE OPERATIONS</div><h1>Intelligence & insights</h1><p>Understand workload, SLA exposure and emerging patterns.</p></div></div><div class="content-grid"><section class="panel wide"><div class="panel-heading"><div><h2>Department workload</h2><p>Current recorded grievance distribution</p></div></div><div id="deptBars" class="bars"></div></section><section class="panel"><div class="panel-heading"><div><h2>Proactive watchlist</h2><p>Operational signals</p></div></div><div id="alertList"></div></section></div><section class="panel note-panel"><b>Predictive intelligence note</b><p>This starter implementation shows SLA configuration and watchlist placeholders. A production-grade delay model should be trained and validated against the supplied grievance history, department SLAs and fresh evaluation data. It must explain risk factors and never fabricate a prediction.</p></section></section>
+<section class="view" id="traces"><div class="page-heading"><div><div class="eyebrow">TRANSPARENCY & AUDIT</div><h1>Agent activity</h1><p>Inspect decisions, actions and accountable actors.</p></div><span class="soft-badge">TRACEABLE BY DESIGN</span></div><section class="panel"><div class="panel-heading"><div><h2>Recent execution traces</h2><p>Select a grievance from the queue to inspect its audit trail.</p></div></div><div class="trace-empty" id="traceContent">Choose “Trace” on a grievance in the queue to view its recorded actions.</div></section></section>
+<section class="view" id="agent"><div class="page-heading"><div><div class="eyebrow">AGENTIC AI · RAG · POLICY GATE · TRACEABLE</div><h1>AI Agent Desk</h1><p>Understand → confirm → retrieve similar cases → policy gate → act. Every step is logged.</p></div><span class="soft-badge">OBSERVABILITY ON</span></div>
+<div class="ag-status" id="agStatus">Checking agent status…</div>
+<div class="ag-grid"><div>
+<section class="ag-panel"><h2>1 · Citizen chat intake</h2><p class="sub">Describe your problem in Marathi, Hindi or English — type or speak.</p>
+<div class="ag-row"><label>Language<select id="agLang"><option>Marathi</option><option>Hindi</option><option selected>English</option></select></label><label>Location (optional)<input id="agLoc" placeholder="Ward / village / landmark"></label></div>
+<textarea id="agText" rows="4" placeholder="उदा. आमच्या वस्तीत तीन दिवस पाणी आलेले नाही… / Water has not come for 3 days…"></textarea>
+<div class="ag-row"><button class="ag-btn alt" id="agMic" type="button">🎙 Speak</button><button class="ag-btn" id="agAnalyze" type="button">Understand my complaint →</button></div><small id="agVoiceMsg"></small>
+<div id="agDraft"></div></section><div id="agResult"></div></div>
+<div><section class="ag-panel"><h2>2 · Officer view</h2><p class="sub">AI summary, sentiment, confidence, policy-gate reason, priority, SLA risk and duplicate groups. Protected cases hide the citizen's identity.</p>
+<div class="ag-row"><button class="ag-btn alt" id="agRefresh" type="button">↻ Refresh</button><button class="ag-btn" id="agScan" type="button">Run predictive SLA scan</button></div><div id="agGroups" style="margin-top:10px"></div></section>
+<section class="ag-panel"><h2>Proactive SLA alerts</h2><div id="agAlerts"></div></section>
+<section class="ag-panel"><h2>Hotspots</h2><div id="agHot"></div></section>
+<section class="ag-panel"><h2>Tool actions (mock webhooks · simulated notifications)</h2><div id="agLogs"></div></section></div></div>
+<section class="ag-panel"><h2>Prioritised queue</h2><div class="ag-scroll" id="agQueue"></div></section><div id="agTrace"></div></section>
+<footer>© 2026 CivicResolve · Intelligent public-service workflow <span>Demo data only</span></footer>
+</main></div>
+<button id="readPageBtn" class="read-page-btn" title="Read this page aloud" hidden>🔊 <span id="readPageLabel">Read website</span></button>
+<div id="toast" class="toast"></div>
+<script src="translations.js"></script>
+<script src="app.js"></script>
+<script src="agent.js"></script>
+</body></html>

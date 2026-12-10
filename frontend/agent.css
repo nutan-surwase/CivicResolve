@@ -1,0 +1,15 @@
+/* ADDITIVE styles for the AI Agent Desk (new file) */
+.ag-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:1000px){.ag-grid{grid-template-columns:1fr}}
+.ag-panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow);margin-bottom:18px}
+.ag-panel h2{margin:0 0 4px;font:800 17px Manrope}.ag-panel p.sub{margin:0 0 14px;color:var(--muted)}
+.ag-panel textarea,.ag-panel input,.ag-panel select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;font:14px "DM Sans";margin:4px 0 10px;background:#fff}
+.ag-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.ag-row>*{flex:1;min-width:120px}
+.ag-btn{border:0;border-radius:9px;padding:10px 16px;font:700 13px "DM Sans";cursor:pointer;background:var(--teal);color:#fff;flex:0 0 auto}
+.ag-btn.alt{background:var(--teal2);color:var(--teal)}.ag-btn.red{background:#f7e6e6;color:var(--red)}.ag-btn:disabled{opacity:.5}
+.ag-chip{display:inline-block;border-radius:20px;padding:3px 10px;font:700 11px "DM Sans";background:var(--teal2);color:var(--teal);margin:2px 4px 2px 0}
+.ag-chip.red{background:#f7e6e6;color:var(--red)}.ag-chip.amber{background:#faefdc;color:var(--amber)}.ag-chip.green{background:#e3f2ec;color:var(--green)}
+.ag-box{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:var(--paper)}
+.ag-box small{color:var(--muted)}.ag-mono{font:12px ui-monospace,monospace;word-break:break-word}
+.ag-bar{height:8px;border-radius:5px;background:#e8edf1;overflow:hidden}.ag-bar i{display:block;height:100%;background:var(--teal)}
+.ag-table{width:100%;border-collapse:collapse;font-size:13px}.ag-table th{text-align:left;font-size:10px;letter-spacing:1px;color:var(--muted);padding:8px}.ag-table td{padding:9px 8px;border-top:1px solid var(--line);vertical-align:top}
+.ag-scroll{overflow-x:auto}.ag-status{font-size:12px;color:var(--muted);margin-bottom:12px}

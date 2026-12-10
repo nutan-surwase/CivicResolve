@@ -1,0 +1,9 @@
+department_id,contact_channel,webhook_url
+D01,MOCK_EMAIL,https://example.invalid/mock/water
+D02,MOCK_EMAIL,https://example.invalid/mock/electricity
+D03,MOCK_WHATSAPP,https://example.invalid/mock/sanitation
+D04,MOCK_EMAIL,https://example.invalid/mock/pwd
+D05,HUMAN_QUEUE,https://example.invalid/mock/review
+D06,MOCK_EMAIL,https://example.invalid/mock/health
+D07,MOCK_EMAIL,https://example.invalid/mock/education
+D08,MOCK_EMAIL,https://example.invalid/mock/general

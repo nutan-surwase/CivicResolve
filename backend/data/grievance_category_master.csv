@@ -1,0 +1,9 @@
+category_id,category_name,responsible_department,sla_days,sensitive,identity_hiding,auto_resolution
+WATER,Water Supply,Water Department,3,false,false,true
+ELECTRICITY,Electricity,Electricity Department,2,false,false,true
+SANITATION,Sanitation & Waste,Sanitation Department,2,false,false,true
+ROADS,Roads & Infrastructure,Public Works Department,7,false,false,false
+EDUCATION,Education,Education Department,5,false,false,false
+SAFETY,Personal Safety / Harassment,Grievance Redressal Officer,1,true,true,false
+HEALTH,Public Health,Health Department,2,false,false,false
+OTHER,Other,General Grievance Cell,5,false,false,false

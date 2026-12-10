@@ -1,0 +1,9 @@
+department_id,department_name,sla_days
+D01,Water Department,3
+D02,Electricity Department,2
+D03,Sanitation Department,2
+D04,Public Works Department,7
+D05,Grievance Redressal Officer,1
+D06,Health Department,2
+D07,Education Department,5
+D08,General Grievance Cell,5

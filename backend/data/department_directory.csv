@@ -1,0 +1,9 @@
+department_id,department_name,service_scope,taluka,contact_channel,mock_webhook
+D01,Water Department,Water supply and pipelines,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/water
+D02,Electricity Department,Street lights and power,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/electricity
+D03,Sanitation Department,Waste collection and drainage,Demo Taluka,MOCK_WHATSAPP,https://example.invalid/mock/sanitation
+D04,Public Works Department,Roads and public infrastructure,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/pwd
+D05,Grievance Redressal Officer,Sensitive and protected cases,Demo Taluka,HUMAN_QUEUE,https://example.invalid/mock/review
+D06,Health Department,Public health services,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/health
+D07,Education Department,School and college matters,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/education
+D08,General Grievance Cell,Other civic matters,Demo Taluka,MOCK_EMAIL,https://example.invalid/mock/general

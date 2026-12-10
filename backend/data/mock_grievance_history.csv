@@ -1,0 +1,6 @@
+complaint_text,location,category,resolution_days,resolution
+Water supply stopped in Ward 5 for three days,Ward 5,WATER,2,Pipeline valve repaired
+No drinking water in our locality,Ward 5,WATER,3,Supply restored
+Street lights are not working near the bus stand,Central Bus Stand,ELECTRICITY,1,Fuse replaced
+Garbage has not been collected for a week,Market Road,SANITATION,2,Collection vehicle assigned
+Road has a large pothole near school,School Road,ROADS,6,Pothole repair completed
