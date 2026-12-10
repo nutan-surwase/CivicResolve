@@ -167,7 +167,7 @@ document.querySelector("#readPageBtn")?.addEventListener("click",()=>{
  document.querySelector("#readPageLabel").textContent=LANGUAGE_TEXT[currentLanguage]["Stop reading"] || (currentLanguage==="Marathi"?"वाचन थांबवा":currentLanguage==="Hindi"?"पढ़ना रोकें":"Stop reading");
  speechSynthesis.cancel(); const begin=()=>speakNextChunk(); if(speechSynthesis.getVoices().length)begin();else speechSynthesis.onvoiceschanged=()=>{speechSynthesis.onvoiceschanged=null;begin();};
 });
-const API = "http://127.0.0.1:8000/api";
+const API = "https://civicresolve-u7ba.onrender.com/api";
 let grievances = [];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
