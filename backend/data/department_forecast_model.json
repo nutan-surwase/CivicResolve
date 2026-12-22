@@ -1,0 +1,70 @@
+{
+  "version": "civicresolve-department-forecast-ridge-v1",
+  "features": [
+    "inflow_30d",
+    "inflow_90d",
+    "inflow_180d",
+    "mean_resolution_days_180d",
+    "resolved_share_180d"
+  ],
+  "arrival_model": {
+    "mean": [
+      0.6668519022764378,
+      1.4121395276751663,
+      2.006741872244172,
+      6.578299438466902,
+      0.5684555698001041
+    ],
+    "scale": [
+      0.5375189271147321,
+      0.5736297723222479,
+      0.5434783704132807,
+      3.256789203054349,
+      0.2486335503008682
+    ],
+    "weights": [
+      1.2511961722488032,
+      0.00905666564393305,
+      0.04371195556391057,
+      0.3581515850856075,
+      -0.046805358024279764,
+      0.041505882950282035
+    ]
+  },
+  "delay_model": {
+    "mean": [
+      0.7239475604578489,
+      1.5331573126153302,
+      2.1474585923932987,
+      6.824306052961714,
+      0.6014217081718832
+    ],
+    "scale": [
+      0.5461204419352965,
+      0.5386408263720283,
+      0.509682883939584,
+      2.951477486522066,
+      0.2219319189191954
+    ],
+    "weights": [
+      7.003694968553459,
+      -0.04968440351665309,
+      0.23424498179794861,
+      -0.535347913811284,
+      0.9799140499284722,
+      0.0022916153074832787
+    ]
+  },
+  "training_snapshots": 418,
+  "validation_snapshots": 114,
+  "arrival_mae": 0.9733029000101953,
+  "arrival_rmse": 1.2204326120387121,
+  "delay_training_snapshots": 212,
+  "delay_validation_snapshots": 54,
+  "delay_mae_days": 3.1445959794526006,
+  "delay_rmse_days": 3.76381293270563,
+  "split": "chronological 80/20 by monthly snapshot date",
+  "forecast_horizon_days": 30,
+  "data_origin": "SYNTHETIC_DEMO",
+  "warning": "Experimental planning model trained and validated on synthetic demo history; not production evidence."
+}

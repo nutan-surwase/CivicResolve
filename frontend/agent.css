@@ -13,3 +13,11 @@
 .ag-bar{height:8px;border-radius:5px;background:#e8edf1;overflow:hidden}.ag-bar i{display:block;height:100%;background:var(--teal)}
 .ag-table{width:100%;border-collapse:collapse;font-size:13px}.ag-table th{text-align:left;font-size:10px;letter-spacing:1px;color:var(--muted);padding:8px}.ag-table td{padding:9px 8px;border-top:1px solid var(--line);vertical-align:top}
 .ag-scroll{overflow-x:auto}.ag-status{font-size:12px;color:var(--muted);margin-bottom:12px}
+
+/* Patch 52: conversational citizen intake */
+.ag-chat{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow:auto;padding:12px;margin:10px 0;border:1px solid var(--border,#dbe3ef);border-radius:12px;background:var(--surface-soft,#f7f9fc)}
+.ag-chat-message{max-width:88%;padding:10px 12px;border-radius:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.ag-chat-message.assistant{align-self:flex-start;background:var(--surface,#fff);border:1px solid var(--border,#dbe3ef)}
+.ag-chat-message.citizen{align-self:flex-end;background:var(--primary,#e7efff);color:var(--text,#17233b)}
+.ag-chat-compose{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.ag-chat-compose input{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-radius:9px;background:var(--surface,#fff);color:inherit}

@@ -1,108 +1,134 @@
-# CivicResolve V2 — Patch Report
+# Patch 49 Report — Contact-channel mapping
 
-## Implemented in this archive
+Contact-channel configuration now covers all 20 canonical departments. The eight retired D01–D08 identifiers are documented and normalized through the existing alias master before the contact-channel records are joined to the department directory. Channel types and endpoint URLs are demo placeholders only.
 
-1. Citizen Portal POST `/api/grievances` now refuses unconfirmed submissions and runs the same agentic analysis/policy/action pipeline used by the Agent Desk.
-2. Citizen Portal frontend now analyzes the complaint and asks the citizen to confirm the extracted category, department, summary and location before ticket creation.
-3. Category master parsing supports `responsible_department_id` and resolves it against `department_id` in the department directory. Name-based schema variants remain supported.
-4. Historical resolution duration can be read from numeric duration fields or derived from ISO submission/resolution date fields.
-5. Both `sensitive` and `identity_hiding` category flags force `HUMAN_REVIEW`; identity-hiding cases are persisted as protected cases.
-6. Protected names are masked in the dashboard, individual grievance lookup and Agent Desk queue.
-7. Generic status changes require the configured officer secret and cannot resolve sensitive or identity-hiding records.
-8. Hardcoded `officer-demo` credential removed from browser code. Agent Desk prompts for the configured key and stores it only in session storage.
-9. Duplicate membership is additionally represented in `incidents` and `incident_members` tables without deleting individual grievance records.
-10. RAG retrieval now also produces an `AI_SYSTEM` audit event.
-11. Citizen dispute is offered in the Citizen Portal for resolved cases; backend only accepts dispute/reopen on resolved or closed tickets.
-12. `.env` is now a credential-free template. Four unit tests cover official department-ID schema mapping and key policy safety rules.
+Verification: Python compilation passed; backend test suite passed (170 tests); ZIP integrity checked after packaging.
 
-## Validation performed
+# Patch 51 Report — Department workload assignment
 
-- `python -m py_compile backend/main.py backend/agentic.py` — passed.
-- `node --check frontend/app.js` — passed.
-- `node --check frontend/agent.js` — passed.
-- `python -m unittest discover -s tests -v` — 4 tests passed.
-- FastAPI smoke tests — health endpoint, unconfirmed submission rejection, officer-endpoint fail-closed behavior, dynamic categories, and confirmed ticket creation passed using local fallback mode.
+Automatic routing selects an available officer in the grievance's department using the lowest pending-open-case-to-capacity ratio. Resolved/closed cases are excluded, and the configured department queue is used when no eligible officer is available. Supervisor-created and supervisor-updated officers are now synchronized with the roster consumed by the intake assignment router, so availability and capacity changes take effect in subsequent assignments. Demo roster/account data remains synthetic.
 
-## Known remaining work — do not misrepresent these as completed
+Verification: Python compilation passed; backend test suite passed (173 tests).
 
-- The local embedding fallback is feature hashing, not dense semantic embeddings. Gemini embeddings require a valid key; a multilingual sentence-transformer fallback is not bundled.
-- Duplicate grouping still uses a best-match text/embedding plus textual-location heuristic. The incident tables preserve membership but do not yet implement a full transitive multi-factor clustering algorithm or coordinate-based geo-distance.
-- SLA risk is a historical heuristic, not a trained/validated predictive model. The bundled history contains only five synthetic rows, insufficient for meaningful model validation.
-- Langfuse integration code exists, but successful ingestion and public trace sharing were not verified. Public access must be enabled and tested by the project owner.
-- Webhook dispatch remains simulated unless `WEBHOOK_URL` is configured and verified against a test receiver.
-- Role-based demo sessions have now been added; they remain in-memory demo sessions, not a production identity provider.
-- Citizen tracking/dispute endpoints still need per-citizen ownership verification or signed, per-ticket access tokens before public deployment.
-- Location matching is textual, not coordinate-based. Adaptive follow-up questioning is not fully implemented.
-- Existing seed-demo rows in `main.py` are still hardcoded; live citizen submissions use the CSV-driven agentic pipeline.
+## Patch 53 — Voice Complaint Processing
+- Improved live browser speech transcription for Marathi, Hindi and English locales.
+- Added interim transcript display, finalized text handling, microphone and service error messages, secure-context guidance, and typed fallback.
+- Improved guided voice interview result handling and review flow.
+- Backend regression suite: 176 passed; frontend JavaScript syntax check passed.
+- Live speech service availability remains browser/device/network dependent and must be demonstrated on the target device.
 
-This archive is a source-level hardened prototype. Do not use real citizen personal data or deploy publicly without completing the remaining authentication, privacy, model-validation and observability work.
+## Patch 54 — Dense Vector Embeddings
+- Corrected Gemini embedding task roles: historical cases use `RETRIEVAL_DOCUMENT`; citizen complaint queries use `RETRIEVAL_QUERY`.
+- Kept the configured embedding model consistent and normalized dense vectors before cosine retrieval.
+- Preserved persistent vector separation by provider/model/corpus and local fallback on Gemini failure.
+- Added regression coverage for task type, normalization and Gemini document indexing.
+- Backend test suite: 179 passed; Python compilation passed.
+- Live Gemini provider access still requires a valid API key and network connectivity; tests mock the API.
 
+## Patch 55 — RAG-based Case Retrieval
+- Persistent RAG vectors retained from Patch 54.
+- Corpus fingerprints now include case metadata that changes retrieval and precedent relevance (category, location, resolution, duration).
+- Retrieved cases expose validity and resolution indicators.
+- Auto-resolution precedent gate requires a valid, resolved, same-category case with similarity >= 0.60.
+- Added historical relevance regression tests.
+- Validation: `PYTHONPATH=. pytest -q tests` — 182 passed; `python -m py_compile agentic.py` passed.
 
-## Role-based authentication patch (2026-12-10)
+## Patch 56 – Hybrid Semantic, Geographical and Temporal Matching
+- Added hybrid historical-case reranking using semantic similarity, location-token overlap, recency, and category agreement.
+- Passed citizen location and extracted category into retrieval.
+- Added per-signal relevance metadata and used hybrid relevance for category voting and retrieval confidence.
+- Missing metadata remains neutral; old cases are not discarded solely due to age.
+- Geographic matching is textual locality/taluka/district overlap, not geospatial distance.
+- Added regression tests; backend suite: 185 passed.
 
-- Added a two-role login gate for Citizen and Department Officer / Supervisor accounts.
-- Added quick-fill demo credentials, department selection for officers, and citizen Anonymous / Identity-Hiding Mode.
-- Added `/api/auth/login`, `/api/auth/me`, and `/api/auth/logout` with expiring bearer sessions.
-- Added frontend role routing: citizens land at `/citizen/dashboard`; officers land at `/officer/dashboard`. Role-specific navigation is hidden and route transitions reject the opposite role.
-- Added backend role checks to the officer dashboard, insights, grievance queue/detail/trace/status, citizen grievance intake/dispute endpoints, and authenticated shared Agent Desk intake actions. Officer Agent Desk endpoints accept the new bearer session while retaining the configured legacy `X-Officer-Key` fallback.
-- Anonymous-mode grievance creation replaces the submitted name with `Anonymous Citizen` server-side.
-- Added `backend/tests/test_auth.py`; the full backend suite passes (9 tests).
-
-### Demo account configuration
-
-- Citizen: `citizen@demo.gov` / `Citizen@123`
-- Officer: `officer@demo.gov` / `Officer@123` (select a department)
-- Override these values in `backend/.env` before sharing the demo.
-
-### Authentication limitations
-
-Sessions are in-memory and disappear on backend restart. Demo passwords are configured as environment values, not stored using a production password hash. Citizen case ownership is not yet enforced for every ticket-level citizen action. Use a production identity provider, password hashing, HTTPS, durable sessions and ownership checks before real-world use. The frontend uses SPA path routing, so static hosting must rewrite `/citizen/*` and `/officer/*` to `index.html` for direct refreshes.
+## Patch 57 – Duplicate Incident Grouping
+- Expanded duplicate candidate search to a configurable 30-day default reporting window.
+- Added same-taluka cross-locality matching when precise coordinates are unavailable, while retaining coordinate-distance rejection when both reports have coordinates.
+- Added regression tests for different localities, reporting-period gaps, out-of-window cases, and different talukas.
+- Backend tests: 189 passed.
 
 
-## Multilingual interface update (2026-12-10)
+## Patch 58 — Predictive SLA Intelligence
+- Replaced the empirical historical exceedance heuristic with a trained logistic-regression classifier.
+- Trained on 396 earlier resolved synthetic cases and evaluated on 100 later resolved synthetic cases (chronological 80/20 split); five elapsed-SLA snapshots per case.
+- Features: category, department, taluka, priority, configured SLA duration and elapsed-SLA fraction. Bundled model artifact and reproducible `python train_sla_model.py` retraining command.
+- Temporal holdout metrics: accuracy 0.620, ROC-AUC 0.625, Brier score 0.225. These are modest synthetic-demo metrics, not production calibration.
+- Preserved insufficient-category-history safeguards and explicit SLA-breach handling.
+- Backend suite: 192 passed; Python compilation passed.
 
-- Added `frontend/translations.js` for the Citizen and Officer UI translation additions in English, Hindi and Marathi. Existing translations in `app.js` remain in place and are merged with this file.
-- After either role authenticates, a language-selection dialog is displayed. The selected language is persisted in `localStorage` and `sessionStorage`; the top navigation language selector remains available for later changes. Returning sessions restore the saved language.
-- The translator handles visible text nodes, dynamically inserted interface content, navigation labels, placeholders and status badges. The Agent Desk language follows the saved website language.
-- The Citizen Portal continues to submit the original complaint text to the existing analysis path: embeddings/retrieval, category-master policy checks and confidence gating are not bypassed or replaced by UI translation.
-- Backend responses now include a localized `status_label` and a localized citizen notification message for English, Hindi and Marathi. The canonical English status remains stored in the database for workflow rules and reporting.
+## Patch 59 – Recurrence Prediction
+- Added a trainable logistic-regression recurrence model with temporal validation and model artifact.
+- Added 30/90/180-day locality frequency, unresolved ratio and category activity features.
+- Integrated experimental recurrence score/model version into recurrence scan alerts; existing human-review safety gate remains.
+- Added recurrence model training and integration regression tests.
+- Validation on synthetic data: ROC-AUC 0.563, precision 11.76%, recall 91.02%, F1 20.83%, Brier 0.0917. Low precision and weak discrimination are explicitly documented.
+- Verification: 194 backend tests passed; Python compilation passed.
 
-**Scope note:** this patch localizes interface text and status notifications. Category names, department names, historical case evidence and AI-generated resolution content are still sourced from the existing data/model and may remain in their source language; the complaint itself is never machine-translated before analysis. Validate translations with native speakers before public deployment.
-
-## Officer & Supervisor Portal implementation (2026-12-10)
-
-### Added
-- Expanded `/officer/dashboard` (the existing SPA officer overview route) with an Officer & Supervisor Control Room.
-- Added authenticated runtime CSV upload for Master Sheet/category master, grievance history, department SLAs, talukas and contact channels. Uploads are size-limited, header-validated, staged and rolled back if dataset reload fails.
-- Reloaded the active policy/directory/history stores after upload and rebuilt the historical retrieval vector index immediately. Gemini embeddings are used when configured and healthy; otherwise the API explicitly reports local hashed n-gram fallback.
-- Added root incident cards with child ticket references, affected-user totals and priority scores.
-- Added a human-review queue for low-confidence, sensitive and identity-hiding cases with stored rationale and top-k historical precedents.
-- Added authenticated, audit-logged approve, category override and human resolve actions. Category overrides are validated against the active Master Sheet; resolving requires an officer note.
-- Added SLA risk / 90-day recurrence signals and department workload, review backlog, escalations and average open age.
-- Added consolidated audit/database, webhook and notification logs. Notification channels follow the department contact-channel dataset.
-- Added English/Hindi/Marathi translations for the new portal UI and included starter SLA, taluka and contact-channel CSV datasets.
-
-### Validation
-- Python compilation: passed.
-- JavaScript syntax checks: passed.
-- Existing backend unit suite: 9 tests passed.
-- Officer API smoke tests: portal, categories, webhooks, all-five-dataset upload, review actions and citizen/officer access isolation passed.
-
-### Limitations retained honestly
-- SLA risk remains a history-based empirical heuristic, not a trained/validated predictive model.
-- Local fallback embeddings remain hashed n-gram vectors, not dense multilingual embeddings.
-- Webhooks and Email/WhatsApp notification records remain simulated unless a real, verified webhook receiver is configured.
-- Demo authentication remains in-memory and is not production identity management.
+## Patch 60 — Department Bottleneck Prediction
+- Added trained ridge-regression models for 30-day department complaint inflow and expected resolution duration.
+- Features include recent department inflow (30/90/180 days), historical resolution duration and resolved-case share.
+- Used chronological 80/20 snapshot validation: 418 training and 114 validation snapshots.
+- Validation metrics: incoming volume MAE 0.973 cases / RMSE 1.220; resolution-duration MAE 3.145 days / RMSE 3.764 days (54 validation delay snapshots).
+- Integrated department forecasts with current open backlog and available officer capacity; exposes projected load ratio and LOW/MEDIUM/HIGH bottleneck risk in officer portal. Officer role is restricted to its own department.
+- Added reproducible `python train_department_forecast.py` and regression tests.
+- Validation: `PYTHONPATH=. pytest -q tests` — 199 passed; Python compilation passed.
+- All model training and validation data are synthetic demo data; forecasts are planning signals only.
 
 
-## Citizen self-registration and tracking update
+## Patch 61 — Department Workload Dashboard
+- Added department-wise total, pending, overdue, resolved and closed counts, plus human-review, in-progress and escalated breakdowns.
+- Overdue counts use the actual configured due timestamp and exclude resolved/closed cases.
+- Supervisor sees all departments; officer sees only their assigned department.
+- Added dashboard table and regression tests for workload classification and role scoping.
 
-- Added Create New Citizen registration form (name, email, mobile).
-- Added six-digit, five-minute OTP challenge with hashed storage, request throttling and attempt limits.
-- Added passwordless OTP login for registered Citizens.
-- Preserved existing Demo Citizen and Officer login flows.
-- Linked newly registered Citizen grievances to the authenticated Citizen account.
-- Added My Grievance Tracking and in-app status-change notifications.
-- No external email/SMS provider is configured in this ZIP. Development OTP is displayed locally; real email/SMS delivery is not active.
-- Officer/Supervisor UI and workflow files were not intentionally changed.
-\n\n## Fast2SMS Smart OTP integration\n- Added Fast2SMS Smart OTP send endpoint using the backend-generated OTP value, so Brevo email and SMS can carry the same code.\n- Added FAST2SMS_API_KEY and FAST2SMS_OTP_ID to .env.example.\n- Kept MSG91 compatibility for existing SMS flows.\n- Live delivery requires user-owned credentials and an approved Fast2SMS template/DLT setup.\n
+## Patch 62 — Escalation Alert Dashboard
+- Added department-level overdue, capacity bottleneck, escalated-case and human-review backlog alerts.
+- Added severity, case count, explanation and recommended next action for each alert.
+- Added dashboard alert panel with existing supervisor-wide / officer-department access scope.
+- Alerts are advisory and never automatically modify grievance status or assignment.
+
+## Patch 63 — Automatic Department Routing Validation
+- Canonicalized legacy category mappings and populated matching demo default assignee IDs.
+- Added category-department and active taluka-jurisdiction validation before automatic officer assignment.
+- Unknown/missing jurisdiction now blocks officer assignment and requires supervisor review.
+- Added routing validation to intake response and trace metadata.
+- Backend tests: 205 passed.
+- Demo jurisdiction mappings remain synthetic and require official verification before production.
+
+
+## Patch 64 — Automatic Officer Assignment
+- Added verification-aware officer records; demo accounts remain labelled as demo.
+- Non-demo officers require an organisational verification reference and remain in PENDING status until supervisor verification.
+- Automatic assignment considers available demo or VERIFIED officers only, selecting the lowest pending-workload/capacity ratio within the mapped department.
+- Retains department queue fallback when no eligible officer has capacity.
+- Validation: 208 backend tests passed. Real government staff data was not supplied and has not been invented.
+
+## Patch 66 — Webhook Execution
+- Added per-department bearer-token and HMAC-SHA256 authentication from environment variables; credentials are not persisted in the database or logs.
+- Added stable idempotency and event headers to webhook requests so receiving systems can deduplicate retries.
+- Preserved HTTPS-only endpoint validation and additionally reject URLs containing embedded credentials.
+- Retry scheduling now honours numeric `Retry-After` values (capped at one hour) while retaining exponential backoff and the five-attempt default.
+- Expanded supervisor delivery reporting with sent/pending/retrying/failed counts and authentication configuration state, without exposing endpoint URLs or secrets.
+- Added regression tests for HMAC signatures, bearer headers, idempotency keys, and `Retry-After` handling.
+- Validation: 216 backend tests passed; Python compilation passed. No authorised government endpoint or credentials were supplied, so live department delivery is not claimed as verified.
+
+## Patch 67 — Automatic Escalation Notifications
+- Added department-scoped escalation recipients with supervisor-controlled pending, verified/active and deactivated states.
+- Added supervisor APIs and UI to register HTTPS endpoints, verify recipients using an independently obtained reference, and deactivate recipients.
+- Newly detected HIGH/BREACHED SLA escalation events are queued only to active VERIFIED recipients.
+- Uses the existing durable webhook outbox, department authentication configuration, idempotency keys, retry policy and delivery logs.
+- Verification remains a supervisor attestation; no real government recipients or endpoint ownership were supplied or independently verified.
+- Validation: 218 backend tests passed; Python compilation and frontend JavaScript syntax checks passed.
+
+## Patch 68 — Multilingual Audio Reader
+- Added automatic scoped reading for active citizen and officer/supervisor dashboard views in English, Hindi and Marathi.
+- Added Auto Read, Play/Replay, Pause/Resume, Stop and Mute/Unmute controls.
+- Added session-level repeat protection and cancellation of prior speech runs to avoid overlap.
+- See `PATCH_68_MULTILINGUAL_AUDIO_READER.md` for browser/voice limitations.
+
+## Patch 69 — Citizen Voice Onboarding and Category Auto-Selection
+- The “Choose how you want to continue” screen now reads only the two citizen account actions (Create new Citizen account; Already registered? Login with OTP) in the selected language, blinking the action currently being spoken.
+- Citizen registration and OTP-login forms now offer selected-language Voice/Text modes. Voice mode reads each field prompt and fills the field from speech recognition; typing remains available.
+- The citizen grievance page retains its existing guided voice interview and text form. When the form is revealed, “Submit grievance” is read and blink-highlighted in the selected language.
+- AI intake category IDs are matched against the approved `/api/categories` master and the corresponding category/subcategory is selected automatically when an exact match exists. Backend validation and routing remain authoritative.
+- Validation: 218 backend tests passed; frontend JavaScript syntax checks passed. Actual browser/device speech and microphone playback remain unverified.

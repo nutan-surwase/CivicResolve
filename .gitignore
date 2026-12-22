@@ -3,4 +3,5 @@ __pycache__/
 .venv/
 backend/grievance.db
 .env
-venv/
+.pytest_cache/
+node_modules/

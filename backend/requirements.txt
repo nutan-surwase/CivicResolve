@@ -6,3 +6,6 @@ httpx>=0.27
 numpy>=1.26
 
 python-multipart>=0.0.9
+
+# Optional distributed shared session backend (activate with SESSION_REDIS_URL)
+redis>=5.0

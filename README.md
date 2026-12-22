@@ -1,3 +1,7 @@
+## Current email delivery (Patch 73)
+
+The same Brevo transactional email API integration is used for citizen OTP, grievance submission confirmations, and grievance status-change notifications. A successful submission email includes the grievance reference and initial status; later status changes send the updated status to the verified citizen email. The backend uses a durable notification outbox with retries. Configure `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (verified in Brevo), `BREVO_SENDER_NAME`, and a strong `CIVICRESOLVE_OTP_PEPPER` in the backend deployment environment. Never commit real secrets to GitHub or expose them in frontend code. See `PATCH_73_BREVO_SUBMISSION_AND_STATUS_EMAILS.md`.
+
 # CivicResolve — Intelligent Grievance Redressal (Hackathon Starter)
 
 A polished, multi-page-feel single-page web application with a separate FastAPI backend and SQLite persistence. It demonstrates the major workflows visible in the HackFusion brief: multilingual complaint intake, category-master routing, sensitive-case human review, duplicate grouping, SLA metadata, backend actions, audit logs, citizen dispute/reopen, dashboard and agent traces.
@@ -53,7 +57,7 @@ The frontend now starts with a role selection and separate login experience for 
 
 The officer demo login also requires a department selection. Credentials can be changed with `DEMO_CITIZEN_ID`, `DEMO_CITIZEN_PASSWORD`, `DEMO_OFFICER_ID`, and `DEMO_OFFICER_PASSWORD` in `backend/.env`. The citizen login includes an Anonymous / Identity-Hiding option; when selected, the backend stores the grievance under `Anonymous Citizen` rather than the submitted name.
 
-**Important deployment note:** this is a hackathon demo authentication layer with in-memory sessions and demo credentials, not production identity management. Sessions are lost when the backend restarts. Before real deployment, use a persistent identity provider, strong password hashing, HTTPS, CSRF protections, rate limiting on login, durable session revocation, and per-citizen case ownership checks. Configure your static web host to rewrite `/citizen/*` and `/officer/*` paths to `index.html` so direct URL refreshes work with this single-page frontend.
+**Important deployment note:** this is a hackathon demo authentication layer with demo credentials, not production identity management. Bearer sessions are persisted in the SQLite `auth_sessions` table (only SHA-256 token digests are stored), so they survive process restarts when the database file is on durable shared storage. For multiple hosts or horizontally scaled workers, configure `SESSION_REDIS_URL` to a shared Redis service; if configured Redis is unavailable, authentication fails closed rather than falling back to a process-local cache. Before real deployment, use a persistent identity provider, strong password hashing, HTTPS, CSRF protections, rate limiting on login, and per-citizen case ownership checks. Configure your static web host to rewrite `/citizen/*` and `/officer/*` paths to `index.html` so direct URL refreshes work with this single-page frontend.
 
 ## Demo flows
 
@@ -65,11 +69,11 @@ The officer demo login also requires a department selection. Credentials can be 
 
 ## Important scope and honest limitations
 
-This is a working hackathon starter, not a production-ready autonomous AI platform. The current classifier and duplicate matcher are transparent rule-based prototypes; they are not a real multilingual LLM, embedding model, vector database or trained predictive model. The sample CSVs are synthetic starter examples and must be replaced with the official organizer-provided files. The current SLA panel is a watchlist scaffold, not a validated breach prediction model.
+This is a working hackathon starter, not a production-ready autonomous AI platform. The current classifier and duplicate matcher are transparent rule-based prototypes; they are not a fully autonomous multilingual AI system or trained predictive model. Historical embeddings are stored persistently in the existing SQLite database; Gemini embeddings are used when configured, otherwise the system uses local hashed n-gram vectors (not a dense semantic embedding model). The sample CSVs are synthetic starter examples and must be replaced with the official organizer-provided files. The current SLA panel is a watchlist scaffold, not a validated breach prediction model.
 
 The provided screenshots require an actual RAG pipeline, evidence-backed retrieval, confidence thresholds, robust semantic + temporal + geographic clustering, SLA prediction from history, real agent orchestration, Langfuse/LangSmith live tracing, full official schemas, privacy controls and validated Marathi/Hindi/English voice handling. Integrate these against the official PDF and CSV files before final submission.
 
-All email/WhatsApp/webhook channels in this demo are simulated. No external messages are sent. Never connect synthetic placeholder contacts or webhook IDs to real endpoints.
+Citizen email OTP and citizen status emails can be sent through Brevo when valid sender credentials are configured. Department contact-channel notifications remain mock records. Webhook delivery is disabled unless an operator configures a real `WEBHOOK_URL`; use a controlled test receiver before enabling it. No WhatsApp provider is integrated. Never connect synthetic placeholder contacts or webhook IDs to real endpoints.
 
 ## API endpoints
 
@@ -88,7 +92,7 @@ All email/WhatsApp/webhook channels in this demo are simulated. No external mess
 
 - Replace sample CSVs with official assets and load their exact schema.
 - Replace the demo login with a production identity provider and persistent, audited role authorization.
-- Implement actual RAG embeddings/vector search and cite retrieved case IDs.
+- Evaluate and tune the RAG embeddings/vector search against official cases and cite retrieved case IDs; SQLite now persists the generated vectors across backend restarts.
 - Implement a tested policy engine driven strictly by the official category master.
 - Add reliable temporal/geospatial duplicate clustering.
 - Train and validate SLA risk model; show calibration and reason codes.
@@ -103,7 +107,7 @@ All email/WhatsApp/webhook channels in this demo are simulated. No external mess
 New files only; the original code paths still work unchanged:
 `backend/agentic.py`, `frontend/agent.js`, `frontend/agent.css` (+ 3 lines at the end of `main.py`, one nav button / section in `index.html`).
 
-Open the **AI Agent Desk** tab. Pipeline: Intake Agent (Gemini JSON extraction) → citizen confirmation gate → vector RAG over the history CSV → Policy Agent (category-master driven) → decision (auto-resolve / route / human review) → tools (mock webhook + simulated notification) → audit + Langfuse trace.
+Open the **AI Agent Desk** tab. Pipeline: Intake Agent (Gemini JSON extraction) → citizen confirmation gate → vector RAG over the history CSV → Policy Agent (category-master driven) → decision (auto-resolve / route / human review) → tools (durable webhook outbox + citizen email notification outbox; department-channel records remain mock) → audit + Langfuse trace.
 
 | Brief requirement | Where |
 |---|---|
@@ -156,7 +160,7 @@ This patched archive consolidates the Citizen Portal's direct submission endpoin
 
 ### Important limits that remain
 
-This is a hardened prototype, not a production government system. The local embedding fallback is still feature hashing, not a dense semantic model. The historical CSV bundled with this project has only five records; it cannot support a validated predictive SLA model. Langfuse credentials and public sharing must be configured and verified by the operator. Webhooks remain simulated unless a real test receiver is configured. Citizen tracking/dispute endpoints still need per-citizen ownership verification or signed, per-ticket access tokens before public deployment. The new role-aware login uses in-memory demo sessions; it is not production identity management. The legacy shared officer-key header remains only as a compatibility fallback. Location matching remains textual rather than coordinate-based. No claim of production-grade recurrence prediction is made.
+This is a hardened prototype, not a production government system. The local embedding fallback is still feature hashing, not a dense semantic model. Generated historical vectors are persisted in the SQLite `rag_vectors` table, keyed by embedding mode, model and corpus hash; the in-process index is only a hot cache. The bundled historical CSV contains 800 synthetic demo records; 496 resolved cases are used to train the prototype SLA model with a chronological holdout validation. Its validation is limited to synthetic data and is not production evidence. Langfuse credentials and public sharing must be configured and verified by the operator. Webhooks remain simulated unless a real test receiver is configured. Citizen tracking/dispute endpoints still need per-citizen ownership verification or signed, per-ticket access tokens before public deployment. The role-aware login now uses persistent database-backed sessions, with optional Redis for distributed deployments; it remains demo authentication rather than production identity management. The legacy shared officer-key header remains only as a compatibility fallback. Location matching remains textual rather than coordinate-based. No claim of production-grade recurrence prediction is made.
 
 ### Setup
 
@@ -197,12 +201,12 @@ Open `frontend/index.html` using a local static server (recommended) and ensure 
 The `/officer/dashboard` workspace now includes:
 
 - Runtime evaluation CSV uploader for `master_sheet.csv` (category-master schema), `grievance_history.csv`, `department_slas.csv`, `talukas.csv`, and `contact_channels.csv`.
-- CSV validation, safe file replacement/rollback, Store reload, and immediate rebuild of the active historical vector index. Gemini embeddings are used when configured and healthy; otherwise the system explicitly reports local hashed n-gram fallback vectors.
+- CSV validation, safe file replacement/rollback, Store reload, and immediate refresh of the active historical vector store (reusing persisted vectors when the corpus is unchanged). Gemini embeddings are used when configured and healthy; otherwise the system explicitly reports local hashed n-gram fallback vectors.
 - Root incident consolidation with individual ticket references, summed affected-user counts and highest member priority.
 - Human-review queue for confidence below `CONF_THRESHOLD`, sensitive cases and identity-hiding cases, with policy rationale and stored top-k precedents.
 - Audited human actions: approve, category override (validated against the active Master Sheet), and resolve (resolution note required).
 - SLA monitor and 90-day repeat-location/category signals, plus department open-workload, review backlog, escalation count and average case age.
-- Combined audit/database, webhook and notification logs. Email/WhatsApp and webhooks remain simulated unless an operator configures and verifies a real webhook receiver; `example.invalid` targets are never contacted.
+- Combined audit/database, webhook and notification logs. Citizen email status messages use the configured Brevo provider and durable retry queue; department-channel records remain mock. Webhooks use a durable retry queue and remain inactive unless a real `WEBHOOK_URL` is configured and verified with a controlled receiver. No WhatsApp provider is integrated; `example.invalid` targets are never contacted.
 
 ### Evaluation CSV filename and minimum column guidance
 
@@ -216,53 +220,112 @@ The `/officer/dashboard` workspace now includes:
 
 CSV uploads require an officer bearer session. Upload endpoint: `POST /api/officer/datasets` (multipart field name `files`). Officer portal data: `GET /api/officer/portal`. Human review action: `POST /api/officer/tickets/{id}/review`.
 
-**Model honesty:** the SLA monitor uses the existing history-based empirical heuristic and explicit reason codes; it is not a trained or validated predictive model. The local embedding fallback is hashed n-gram vector similarity, not a dense multilingual embedding model. Use official evaluation CSVs and validate their schemas and quality before judging. The demo authentication remains in-memory and is not production identity management.
+**Model honesty:** the SLA monitor now uses a trained logistic-regression model with a chronological 80/20 holdout. On synthetic demo data, validation accuracy is 0.620, ROC-AUC is 0.625 and Brier score is 0.225. These modest results are not production calibration. The model artifact is `backend/data/sla_prediction_model.json`; from `backend/`, retrain it with `python train_sla_model.py`. Replace synthetic history with representative verified data and perform calibration, subgroup, drift and temporal evaluation before operational use. The local embedding fallback is hashed n-gram vector similarity, not a dense multilingual embedding model. Use official evaluation CSVs and validate their schemas and quality before judging. The demo authentication now uses persistent database-backed sessions, with optional Redis for distributed deployments; it is not production identity management.
 
 
-## New Citizen Registration (offline development mode)
+## New Citizen Registration and Email-only OTP
 
-This update adds a separate **Create new Citizen** flow without changing the existing Demo Citizen or Officer login. A Citizen enters a name, email address and mobile number, then completes a six-digit OTP challenge. The same OTP challenge is associated with both contact details. Existing registered Citizens can sign in again using email + phone + OTP. New Citizen grievances are linked to their account and shown in **My grievance tracking**; status changes are surfaced as in-app notifications when the tracking panel is refreshed.
+The Citizen registration/login flow accepts a name, email address and mobile number. The mobile number is retained as profile/contact data; **only the email address is verified**. A six-digit OTP is generated by the backend, stored as a hash, expires after five minutes, and is limited to five verification attempts and five OTP requests per ten minutes per contact. The OTP is never returned by the API or displayed in the browser.
 
-**Important delivery limitation:** this ZIP has no configured email or SMS provider credentials. Therefore, in the default local development mode, the OTP is shown in the registration/login screen as a development code. It is NOT sent to an actual email inbox or phone. In-app status notifications work locally; external email/SMS notifications require a real provider and credentials. Do not deploy the development OTP preview to production. Set `CIVICRESOLVE_OTP_MODE=provider` to suppress the development OTP preview until a delivery provider is integrated.
+### Email provider configuration
 
-OTP challenges expire after five minutes, are stored as hashes, and are limited to five verification attempts and five requests per ten minutes per contact.
+Brevo transactional email is used for registration/login OTP and email status notifications. Configure these variables in the backend service environment (never commit secrets):
 
+- `BREVO_API_KEY`
+- `BREVO_SENDER_EMAIL` (must be a verified sender)
+- `BREVO_SENDER_NAME` (optional; defaults to CivicResolve)
+- `CIVICRESOLVE_OTP_PEPPER` (long random secret)
 
-## Real Citizen OTP and external notifications
+If email delivery is not configured or Brevo rejects the OTP request, the API returns an error and registration does not proceed. Status emails are queued durably and retried when provider configuration is available. SMS providers are not used by the current email-only verification workflow.
 
-The Citizen registration/login OTP is never returned by the API and is never shown in the browser. The backend generates one six-digit code and sends that same code through every configured channel. Registration proceeds only when at least one configured channel accepts the send request.
+### Citizen privacy and ownership
 
-### Supported providers
+Citizen tracking, resolution confirmation and dispute/reopen actions are restricted to grievances linked to the authenticated citizen account. Agent explanation data is restricted to officer authorization. Bearer sessions are persisted in the `auth_sessions` table and can be shared by processes using the same durable database file. For horizontally scaled hosts, configure `SESSION_REDIS_URL` to use a shared Redis store. This is a prototype safeguard, not a substitute for a production identity provider.
 
-- **Email:** Brevo transactional email API. Configure a Brevo account, create an API key, and verify the sender email address.
-- **SMS (India):** MSG91 Flow API. Configure an OTP SMS flow and a separate complaint-status SMS flow. Each flow template must contain the variable `##VAR1##`; configure the corresponding DLT-approved template in MSG91 for Indian delivery.
+### Deployment notes
 
-### Backend environment configuration
+- Set `CIVICRESOLVE_CORS_ORIGINS` to a comma-separated list of exact frontend origins in deployment (for example, the deployed Render Static Site origin). The default `*` is retained for backward-compatible local/demo use; do not leave it open for a public production deployment. Browser credentials are disabled; the app uses bearer authorization headers.
+- `SESSION_TTL_SECONDS` controls bearer-session lifetime (minimum 60 seconds). Sessions are persisted in `auth_sessions` in the configured database; raw bearer tokens are not stored. `AUTH_SESSION_MAX_KEYS` only caps the legacy in-process compatibility cache. For horizontally scaled deployments across hosts, set `SESSION_REDIS_URL` to a shared Redis instance and ensure the Redis service is private, authenticated and durable. SQLite sharing is suitable only when workers use the same database file on reliable shared storage; do not use separate ephemeral disks.
 
-Copy `backend/.env.example` values into `backend/.env` and fill only the providers you have activated:
-
-- `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
-- `MSG91_AUTHKEY`, `MSG91_OTP_FLOW_ID`, `MSG91_STATUS_FLOW_ID`
-
-For MSG91, the OTP flow's `VAR1` placeholder receives the six-digit OTP. The status flow's `VAR1` placeholder receives a short complaint reference/status/department message. Keep all credentials only in `backend/.env`; never put them in frontend JavaScript or commit them to a public repository.
-
-You may configure email only, SMS only, or both. If both are configured, the same OTP is sent through both. Status notifications are attempted through every configured channel. If no delivery provider is configured, OTP requests return a clear service-unavailable error; no development OTP or fake delivery is shown.
-
-### Important India SMS setup
-
-MSG91 API access alone does not guarantee SMS delivery. Indian business/service SMS generally requires the sender/entity, header and message template registration/approval under the DLT process. Configure the approved template ID in the MSG91 flow. Provider acceptance means queued/submitted, not proof that the handset received the SMS.
-
-### Security and operation
-
-Use HTTPS in deployment, set a strong `CIVICRESOLVE_OTP_PEPPER`, protect `.env`, and restrict CORS to the deployed website origin. OTPs expire after five minutes and have a maximum of five verification attempts. The project must be run with its backend `.env` configured for live delivery.
+The frontend uses the deployed Render backend URL in `frontend/app.js` and `frontend/agent.js`. The `frontend/_redirects` file enables SPA route refreshes on Render Static Sites. Keep `.env`, API keys, OTP pepper and database files out of Git. The Render free filesystem is not suitable for durable citizen records; use a persistent database before real-world use.
 
 
-## Real citizen OTP delivery (Brevo + Fast2SMS)
+### Role access
+- Citizen: own grievance submission, tracking and dispute/reopen only.
+- Department Officer: department-scoped dashboard, case review and status updates.
+- Supervisor: district-wide oversight and evaluation dataset uploads.
+- Configure `DEMO_SUPERVISOR_ID` and a strong `DEMO_SUPERVISOR_PASSWORD` in the deployment environment before enabling the Supervisor login. The local demo fallback is for development only.
 
-The citizen registration OTP backend can send the same server-generated 6-digit code through both configured channels:
-- Email: Brevo Transactional Email (`BREVO_API_KEY`, verified `BREVO_SENDER_EMAIL`).
-- SMS: Fast2SMS Smart OTP (`FAST2SMS_API_KEY`, approved `FAST2SMS_OTP_ID`).
+## Geospatial duplicate detection and recurrence monitoring
 
-Set these values in `backend/.env` (never commit the file). Fast2SMS accepts a caller-supplied OTP, allowing the email and SMS codes to match. New Fast2SMS accounts currently advertise ₹50 trial credit; SMS OTP still requires an approved DLT entity/sender/template in India. The API key itself is free, but messages are chargeable after trial credit. A successful API response means the provider accepted/queued the message, not guaranteed handset delivery. See https://www.fast2sms.com/help/smart-otp-send-otp-api/ and https://www.fast2sms.com/help/otp-api-free-trial/.
+- Citizens may optionally select **Use device location** in the complaint form. Coordinates are not requested automatically; the form remains usable when permission is denied.
+- Latitude/longitude are stored with a backward-compatible SQLite migration. When both candidate grievances have coordinates, duplicate matching uses Haversine distance and rejects pairs outside `DUPLICATE_GEO_RADIUS_KM` (default 2 km). If coordinates are absent, the conservative text-locality rule remains in use.
+- A rolling 90-day recurrence monitor records supervisor-review alerts for repeated category/locality reports. It does not auto-close, reject or penalize a grievance. The supervisor scan button runs both SLA and recurrence scans; the background scheduler also checks recurrence.
+- Intake now asks up to three follow-up questions when the extraction identifies missing details, before showing the citizen confirmation step.
 
-The existing MSG91 variables remain supported as a fallback for OTP and for existing status-notification flows. Real delivery is not active until valid provider credentials and approved templates are configured.
+See [`HACKFUSION_REQUIREMENT_COVERAGE.md`](HACKFUSION_REQUIREMENT_COVERAGE.md) for a requirement-by-requirement status, remaining integrations and judging setup checklist.
+
+
+### Officer department scope
+At Department Officer login, select the department domain. The officer workspace, grievance queue, overview metrics, AI queue and officer portal show records for that department only. The shared local demo account supports the configured list in `DEMO_OFFICER_ALLOWED_DEPARTMENTS`. For deployment, use strong per-officer credentials in `DEMO_OFFICER_ACCOUNTS_JSON`; each account remains restricted to its configured department. Supervisors retain cross-department oversight.
+
+
+## Local demo supervisor login
+
+For local hackathon demonstration, the built-in supervisor account is enabled by default:
+
+- **Role:** Supervisor
+- **ID / Email:** `supervisor@demo.gov`
+- **Password:** `Supervisor@123`
+
+Choose **Supervisor Login** and click **Quick demo login**. The button fills the demo credentials and submits the login form.
+
+For deployment or any shared environment, set a unique `DEMO_SUPERVISOR_PASSWORD` in `backend/.env` and never use the local demo password. Restart the backend after changing environment variables.
+
+\n## Historical grievance dataset placement (Patch 36)
+
+`backend/data/mock_grievance_history.csv` is the historical case-memory dataset. It is loaded by the agentic retrieval layer and used for similar-case context and historical resolution-duration analysis. It belongs in `backend/data/`, not in the citizen's `My Grievances` table: that citizen table must contain only grievances linked to the authenticated citizen account. Supervisor Operations provides a separate historical-dataset overview and sample table. The bundled 800-row file is synthetic demo data and must be labelled as such in demonstrations.
+
+
+## Department directory (Patch 37)
+
+The officer login supports all 20 departments in `backend/data/department_directory.csv` (D001–D020). The directory includes service scope, jurisdiction type/mapping, demo contact email, contact channel, mock webhook ID, real-contact flag and notes. The contact addresses and webhook IDs in this supplied directory are explicitly synthetic demo values, not official government contacts. Legacy department labels remain accepted for compatibility with older demo records. If you maintain an existing `backend/.env`, update `DEMO_OFFICER_ALLOWED_DEPARTMENTS` to include the new department names; the updated `.env.example` contains the complete list.
+
+### Public observability link (Langfuse)
+
+CivicResolve records local agent spans and can send trace events to Langfuse when project credentials are configured. A project trace URL is **not automatically public**. To create a genuine public observability link:
+
+1. Set `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, and `LANGFUSE_SECRET_KEY` in `backend/.env` (or the deployment environment), then restart the backend. Never commit or share the secret key.
+2. Submit a fresh test grievance and open its Trace from the AI Agent Desk. Confirm that the trace exists in the Langfuse project.
+3. In Langfuse, open the trace header menu (`⋯`) and choose **Make Public**. Use **Copy share link**.
+4. Test the copied link in a private/incognito browser window without signing in. Only call it verified after it opens without project authentication.
+5. Review trace input/output for personal or sensitive data before making it public. Use synthetic demo data for judge demonstrations.
+
+The AI Agent Desk now labels project trace URLs as private until Langfuse public sharing is explicitly enabled. Public sharing availability depends on the Langfuse plan and organization settings; it cannot be enabled by CivicResolve alone. See the [Langfuse trace URL and sharing guide](https://langfuse.com/docs/observability/features/url).
+
+
+### Department jurisdiction mappings (Patch 47)
+The backend reads `backend/data/department_taluka_mapping.csv` for structured department-to-taluka jurisdiction lookup. Current demo data represents all 20 departments across the 16 sample talukas.
+
+### Department SLA mapping (Patch 48)
+The department SLA master contains a fallback for all 20 canonical department IDs. Category-specific SLA rows take precedence over department fallbacks. Retired two-digit IDs D01–D08 are normalized through `backend/data/department_id_aliases.csv`. Current SLA values are demo configuration, not official statutory commitments.
+
+### Recurrence prediction model
+The recurrence monitor includes an experimental trained model. Retrain it from `backend` with `python train_recurrence_model.py`. The included validation is based on synthetic demo data and is not evidence of production reliability.
+
+### Department bottleneck forecasting (Patch 60)
+The officer portal includes a 30-day department workload forecast, predicted incoming cases, expected resolution duration, current backlog, available officer capacity and a LOW/MEDIUM/HIGH bottleneck indicator. The model can be retrained from `backend` with `python train_department_forecast.py`. The bundled model is trained and validated on synthetic demo history only; do not present its metrics as evidence of production performance.
+
+
+### Department workload dashboard (Patch 61)
+The officer portal includes a department-wise workload table for total, pending, overdue, resolved, closed, human-review, in-progress and escalated grievances. Supervisors see all departments; department officers see only their own department. Overdue is based on the configured due timestamp and excludes resolved/closed cases.
+
+
+### Patch 64 — Automatic Officer Assignment
+Supervisor-managed officers now support verification status and reference tracking. Non-demo records are excluded from automatic assignment until verified by an authorised supervisor. The router selects the available eligible officer with the lowest pending-workload/capacity ratio and falls back to the department queue when needed. The bundled roster remains synthetic demo data; real staff records must be supplied and verified by the relevant authority. See `PATCH_64_AUTOMATIC_OFFICER_ASSIGNMENT.md`.
+
+### Patch 65 — Department work-order execution and delivery verification
+Work orders carry a `WO-<grievance_id>` identifier and canonical department ID. Configure authorised department-specific HTTPS endpoints with environment variables `DEPARTMENT_WEBHOOK_D001` through `DEPARTMENT_WEBHOOK_D020`. The legacy `WEBHOOK_URL` remains a fallback for explicit integration/test setups. Demo `.invalid` endpoints are never called; without a configured endpoint, work orders remain local and are marked `not_configured` rather than delivered. The persistent outbox retries failed requests and records the HTTP response code and successful endpoint-acceptance timestamp. Supervisors can inspect per-department state at `GET /api/supervisor/department-delivery`. A 2xx response proves endpoint acceptance only, not that an employee read or executed the work order. Actual government delivery requires authorised endpoints, credentials, and department-side acknowledgement. See `PATCH_65_DEPARTMENT_WORK_ORDER_EXECUTION.md`.
+
+### Patch 66 — Webhook execution and authenticated delivery
+For an authorised department integration, configure `DEPARTMENT_WEBHOOK_D001` through `DEPARTMENT_WEBHOOK_D020` with HTTPS endpoints. Optional `DEPARTMENT_WEBHOOK_Dxxx_TOKEN` and `DEPARTMENT_WEBHOOK_Dxxx_SECRET` environment variables enable bearer authentication and HMAC-SHA256 request signing. Keep secrets in deployment secret storage or an untracked local `.env`; never commit them. Requests include `X-Idempotency-Key` and `X-CivicResolve-Event`; the receiving system should deduplicate the idempotency key and validate the HMAC signature when configured. Retry behaviour uses exponential backoff and honours numeric `Retry-After` values up to one hour. Supervisors can inspect aggregate delivery state at `GET /api/supervisor/department-delivery`. See `PATCH_66_WEBHOOK_EXECUTION.md`. No live government endpoint was provided with this demo, so live external delivery remains unverified.
