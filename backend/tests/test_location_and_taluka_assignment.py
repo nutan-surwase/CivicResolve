@@ -95,3 +95,61 @@ def test_workload_assignment_uses_least_open_cases_in_exact_department_and_taluk
         assert chosen == second_id
         assert meta['strategy'] == 'least_open_cases_same_department_taluka'
         assert meta['taluka'] == 'Loha'
+
+
+def test_reverse_geocode_falls_back_to_photon_when_nominatim_is_unavailable(monkeypatch):
+    photon = {
+        "features": [{"properties": {
+            "name": "Ward 1", "city": "Loha", "county": "Loha", "district": "Nanded",
+            "state": "Maharashtra", "country": "India"
+        }}]
+    }
+    calls = []
+
+    def fake_urlopen(request, timeout=12):
+        calls.append(request.full_url)
+        if "nominatim.test" in request.full_url:
+            raise OSError("simulated primary provider outage")
+        return io.BytesIO(json.dumps(photon).encode())
+
+    monkeypatch.setenv("NOMINATIM_BASE_URL", "https://nominatim.test")
+    monkeypatch.setenv("PHOTON_BASE_URL", "https://photon.test")
+    monkeypatch.setattr(main.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(main.time, "sleep", lambda _seconds: None)
+    main._NOMINATIM_LAST_REQUEST = 0
+    with main.db() as conn:
+        conn.execute("DELETE FROM geocode_cache WHERE cache_key=?", ("19.12345,77.12345",))
+
+    response = client.get("/api/location/reverse?latitude=19.12345&longitude=77.12345")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["valid"] is True
+    assert response.json()["taluka"] == "Loha"
+    assert response.json()["locality"] == "Ward 1"
+    assert len(calls) == 2
+    assert "nominatim.test/reverse" in calls[0]
+    assert "photon.test/reverse" in calls[1]
+
+
+def test_reverse_geocode_returns_manual_fallback_when_both_providers_fail(monkeypatch, caplog):
+    calls = []
+
+    def failing_urlopen(request, timeout=12):
+        calls.append(request.full_url)
+        raise OSError("simulated provider outage")
+
+    monkeypatch.setenv("NOMINATIM_BASE_URL", "https://nominatim.test")
+    monkeypatch.setenv("PHOTON_BASE_URL", "https://photon.test")
+    monkeypatch.setattr(main.urllib.request, "urlopen", failing_urlopen)
+    monkeypatch.setattr(main.time, "sleep", lambda _seconds: None)
+    main._NOMINATIM_LAST_REQUEST = 0
+
+    response = client.get("/api/location/reverse?latitude=19.23456&longitude=77.23456")
+
+    assert response.status_code == 503
+    assert "choose your nanded taluka manually" in response.json()["detail"].lower()
+    assert len(calls) == 2
+    assert "Nominatim reverse geocoding failed" in caplog.text
+    assert "Photon reverse geocoding fallback failed" in caplog.text
+    assert "19.23456" not in caplog.text
+    assert "77.23456" not in caplog.text
