@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Create complete source ZIP
         run: |
-          zip -r CivicResolve-Patch79-source.zip . \
+          zip -r /tmp/CivicResolve-Patch79-source.zip . \
             -x ".git/*" \
             -x "*/__pycache__/*" \
             -x "*/.pytest_cache/*" \
@@ -24,6 +24,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: CivicResolve-Patch79-source
-          path: CivicResolve-Patch79-source.zip
+          path: /tmp/CivicResolve-Patch79-source.zip
           if-no-files-found: error
           retention-days: 7
