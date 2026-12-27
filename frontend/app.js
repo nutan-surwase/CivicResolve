@@ -109,7 +109,7 @@ function chooseLanguage(language){
   if (!LANGUAGE_TEXT[language]) return;
   localStorage.setItem("civicresolve_language", language);
   sessionStorage.setItem("civicresolve_language", language);
-  localStorage.setItem("civicresolve_language_onboarded_v1", "yes");
+  localStorage.setItem("civicresolve_language_onboarded_v2", "yes");
   if (window.speechSynthesis) speechSynthesis.cancel();
   translatePage(language);
   document.querySelector("#languageWelcome").hidden = true;
@@ -405,7 +405,7 @@ updateCitizenModeLabels();
 
 // First visit to this version always starts with the three-language welcome screen.
 // After the user chooses once, remember the preference and continue directly on later visits.
-if (localStorage.getItem("civicresolve_language_onboarded_v1") === "yes" && localStorage.getItem("civicresolve_language")) {
+if (localStorage.getItem("civicresolve_language_onboarded_v2") === "yes" && localStorage.getItem("civicresolve_language")) {
   document.querySelector("#languageWelcome").hidden = true;
   document.querySelector("#authGate").hidden = false;
   translatePage(currentLanguage);
