@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from collections import defaultdict, deque
 from fastapi import Request
-import sqlite3, json, re, os, uuid, secrets, hashlib, hmac, time, csv, urllib.request, urllib.parse, threading
+import sqlite3, json, re, os, uuid, secrets, hashlib, hmac, time, csv, urllib.request, urllib.parse, threading, logging
+
+logger = logging.getLogger("civicresolve.geocoding")
 
 ROOT = os.path.dirname(__file__)
 # Load local environment settings before auth configuration is read.
@@ -1167,6 +1169,38 @@ def _nanded_taluka_master():
 def _normalize_place(value):
     return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
 
+def _reverse_geocode_photon(latitude, longitude):
+    """Return a Nominatim-shaped address using Photon's GeoJSON response."""
+    base = os.getenv("PHOTON_BASE_URL", "https://photon.komoot.io").rstrip("/")
+    query = urllib.parse.urlencode({"lat": latitude, "lon": longitude, "lang": "en"})
+    req = urllib.request.Request(f"{base}/reverse?{query}", headers={"User-Agent": _NOMINATIM_USER_AGENT, "Accept": "application/geo+json, application/json"})
+    with urllib.request.urlopen(req, timeout=12) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    features = payload.get("features") or []
+    if not features:
+        raise ValueError("Photon returned no reverse-geocoding features")
+    properties = features[0].get("properties") or {}
+    district_values = [properties.get("district"), properties.get("county")]
+    district = next((value for value in district_values if _normalize_place(value) in {"nanded", "nandeddistrict"}), next((value for value in district_values if value), ""))
+    city = properties.get("city") or properties.get("town") or ""
+    locality = properties.get("locality") or properties.get("name") or ""
+    address = {
+        "state_district": district,
+        "district": district,
+        "state": properties.get("state") or "",
+        "country": properties.get("country") or "",
+        "county": properties.get("county") or "",
+        "city_district": properties.get("district") or "",
+        "municipality": properties.get("municipality") or "",
+        "town": properties.get("town") or city,
+        "village": properties.get("village") or locality,
+        "city": city,
+        "suburb": properties.get("suburb") or "",
+    }
+    display_name = ", ".join(str(value) for value in (locality, city, properties.get("county"), properties.get("state"), properties.get("country")) if value)
+    return {"address": address, "display_name": display_name}
+
+
 def _reverse_geocode_nominatim(latitude, longitude):
     global _NOMINATIM_LAST_REQUEST
     cache_key = f"{latitude:.5f},{longitude:.5f}"
@@ -1184,14 +1218,27 @@ def _reverse_geocode_nominatim(latitude, longitude):
         try:
             with urllib.request.urlopen(req, timeout=12) as response:
                 raw = json.loads(response.read().decode("utf-8"))
-        except Exception as exc:
-            raise HTTPException(503, "Location lookup is temporarily unavailable. Please choose your Nanded taluka manually.") from exc
+            if not isinstance(raw, dict) or not isinstance(raw.get("address"), dict):
+                raise ValueError("Nominatim returned an invalid reverse-geocoding response")
+        except Exception as primary_error:
+            logger.warning("Nominatim reverse geocoding failed; error_type=%s; http_status=%s", type(primary_error).__name__, getattr(primary_error, "code", None))
+            _NOMINATIM_LAST_REQUEST = time.monotonic()
+            wait = 1.05 - (time.monotonic() - _NOMINATIM_LAST_REQUEST)
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                raw = _reverse_geocode_photon(latitude, longitude)
+            except Exception as fallback_error:
+                logger.warning("Photon reverse geocoding fallback failed; error_type=%s; http_status=%s", type(fallback_error).__name__, getattr(fallback_error, "code", None))
+                _NOMINATIM_LAST_REQUEST = time.monotonic()
+                raise HTTPException(503, "Location lookup is temporarily unavailable. Please choose your Nanded taluka manually.") from fallback_error
         _NOMINATIM_LAST_REQUEST = time.monotonic()
     address = raw.get("address") or {}
-    district = address.get("state_district") or address.get("district") or address.get("county") or ""
+    district_values = [address.get("state_district"), address.get("district"), address.get("county")]
+    district = next((value for value in district_values if _normalize_place(value) in {"nanded", "nandeddistrict"}), next((value for value in district_values if value), ""))
     state = address.get("state") or ""
     country = address.get("country") or ""
-    district_ok = _normalize_place(district) in {"nanded", "nandeddistrict"}
+    district_ok = any(_normalize_place(value) in {"nanded", "nandeddistrict"} for value in district_values)
     state_ok = _normalize_place(state) in {"maharashtra"}
     country_ok = _normalize_place(country) in {"india"}
     if not (district_ok and state_ok and country_ok):
