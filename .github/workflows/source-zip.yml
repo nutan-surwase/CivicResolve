@@ -1,0 +1,29 @@
+name: CivicResolve Patch 79 Source ZIP
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact Patch 79 source
+        uses: actions/checkout@v4
+      - name: Create complete source ZIP
+        run: |
+          zip -r CivicResolve-Patch79-source.zip . \
+            -x ".git/*" \
+            -x "*/__pycache__/*" \
+            -x "*/.pytest_cache/*" \
+            -x "*.pyc"
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: CivicResolve-Patch79-source
+          path: CivicResolve-Patch79-source.zip
+          if-no-files-found: error
+          retention-days: 7
