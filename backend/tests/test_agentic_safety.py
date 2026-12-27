@@ -189,7 +189,9 @@ class PredictiveSlaTests(unittest.TestCase):
                 self.assertEqual(grievance["status"], "Escalated")
                 self.assertEqual(meta["risk_level"], "BREACHED")
                 self.assertEqual(alerts, 1)
-                self.assertEqual(hooks, 1)
+                # SLA deadline escalation now uses the direct officer reminder +
+                # supervisor email workflow; it no longer depends on webhook recipients.
+                self.assertEqual(hooks, 0)
                 self.assertEqual(audit, 1)
         finally:
             try: os.remove(path)

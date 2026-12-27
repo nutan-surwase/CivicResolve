@@ -21,3 +21,6 @@
 .ag-chat-message.citizen{align-self:flex-end;background:var(--primary,#e7efff);color:var(--text,#17233b)}
 .ag-chat-compose{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
 .ag-chat-compose input{flex:1;min-width:180px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-radius:9px;background:var(--surface,#fff);color:inherit}
+
+/* Citizen dashboard placement for the guided Civic Chat Intake. */
+.citizen-ai-agentic-desk{margin:18px 0 22px}.citizen-ai-agentic-desk>.ag-panel{border:0;box-shadow:none;padding:0;margin:0}.citizen-ai-agentic-desk .ag-chat{min-height:110px;max-height:220px}.citizen-ai-agentic-desk #agResult{margin-top:12px}

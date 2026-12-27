@@ -475,3 +475,56 @@ class AuthSessionMemoryTests(unittest.TestCase):
             json={"description": "Road pothole near the school", "location": "School Road"},
         )
         self.assertEqual(response.status_code, 401)
+
+class SupervisorOtpAccountTests(unittest.TestCase):
+    def setUp(self):
+        import tempfile, os
+        from unittest.mock import patch
+        fd, self.db_path = tempfile.mkstemp(suffix='.db'); os.close(fd)
+        self.main_db_patch = patch.object(main, 'DB', self.db_path); self.main_db_patch.start()
+        main.init_db(); main._AUTH_RATE_BUCKETS.clear(); self.client = TestClient(main.app)
+
+    def tearDown(self):
+        self.main_db_patch.stop()
+        try: os.remove(self.db_path)
+        except OSError: pass
+
+    def test_supervisor_can_create_first_account_and_login_using_email_otp(self):
+        import uuid
+        email = f'supervisor-{uuid.uuid4().hex[:8]}@example.test'
+        with patch('main._send_otp_to_available_channels', return_value=['email']) as sender:
+            start = self.client.post('/api/auth/supervisor/register/start', json={'full_name':'Test Supervisor','email':email})
+        self.assertEqual(start.status_code, 200, start.text)
+        otp = sender.call_args.args[3]
+        verify = self.client.post('/api/auth/supervisor/register/verify', json={'email':email,'otp':otp})
+        self.assertEqual(verify.status_code, 200, verify.text)
+        self.assertEqual(verify.json()['role'], 'supervisor')
+        headers = {'Authorization':'Bearer '+verify.json()['access_token']}
+        self.assertEqual(self.client.get('/api/dashboard', headers=headers).status_code, 200)
+        with patch('main._send_otp_to_available_channels', return_value=['email']) as login_sender:
+            login_start = self.client.post('/api/auth/supervisor/otp-login/start', json={'email':email})
+        self.assertEqual(login_start.status_code, 200, login_start.text)
+        login_otp = login_sender.call_args.args[3]
+        login = self.client.post('/api/auth/supervisor/otp-login/verify', json={'email':email,'otp':login_otp})
+        self.assertEqual(login.status_code, 200, login.text)
+        self.assertEqual(login.json()['role'], 'supervisor')
+
+    def test_only_one_public_bootstrap_supervisor_account_can_be_created(self):
+        import uuid
+        first = f'first-{uuid.uuid4().hex[:8]}@example.test'
+        second = f'second-{uuid.uuid4().hex[:8]}@example.test'
+        with patch('main._send_otp_to_available_channels', return_value=['email']) as sender:
+            self.assertEqual(self.client.post('/api/auth/supervisor/register/start', json={'full_name':'First Supervisor','email':first}).status_code, 200)
+        otp = sender.call_args.args[3]
+        self.assertEqual(self.client.post('/api/auth/supervisor/register/verify', json={'email':first,'otp':otp}).status_code, 200)
+        denied = self.client.post('/api/auth/supervisor/register/start', json={'full_name':'Second Supervisor','email':second})
+        self.assertEqual(denied.status_code, 409)
+
+    def test_supervisor_registration_rejects_incorrect_otp(self):
+        email = 'incorrect-supervisor@example.test'
+        with patch('main._send_otp_to_available_channels', return_value=['email']):
+            self.assertEqual(self.client.post('/api/auth/supervisor/register/start', json={'full_name':'Wrong OTP','email':email}).status_code, 200)
+        bad = self.client.post('/api/auth/supervisor/register/verify', json={'email':email,'otp':'000000'})
+        self.assertEqual(bad.status_code, 400)
+        with main.db() as conn:
+            self.assertEqual(conn.execute('SELECT COUNT(*) n FROM supervisor_users').fetchone()['n'], 0)

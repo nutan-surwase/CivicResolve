@@ -132,3 +132,20 @@ Verification: Python compilation passed; backend test suite passed (173 tests).
 - The citizen grievance page retains its existing guided voice interview and text form. When the form is revealed, “Submit grievance” is read and blink-highlighted in the selected language.
 - AI intake category IDs are matched against the approved `/api/categories` master and the corresponding category/subcategory is selected automatically when an exact match exists. Backend validation and routing remain authoritative.
 - Validation: 218 backend tests passed; frontend JavaScript syntax checks passed. Actual browser/device speech and microphone playback remain unverified.
+
+## Patch 76 — AI Deadline Reminders & Supervisor Escalation
+- Added persistent, deduplicated in-app deadline reminders for the assigned officer.
+- Added automatic Supervisor email escalation after an unresolved grievance passes its configured deadline.
+- Reused the existing Brevo notification outbox and retry worker; configure `CIVICRESOLVE_SUPERVISOR_EMAIL`.
+- Replaced the Supervisor's manual Verified Escalation Recipients UI panel with automatic deadline-monitoring information.
+- Supervisor retains authority over restrictions and disciplinary actions; AI does not apply penalties.
+- Validation: 229 backend tests passed; Python and JavaScript syntax checks passed.
+
+## Patch 77 — Supervisor email OTP accounts
+- Added first-time Supervisor account creation using full name + official email and email OTP verification.
+- Added existing Supervisor email OTP login; successful verification creates a Supervisor session and opens the existing Supervisor workspace.
+- Registration is a one-time bootstrap flow: once the first Supervisor exists, public registration is closed. No separate Supervisor/Officer authorization approval UI was added.
+- Officer login and account workflows remain unchanged.
+- Reused the existing Brevo email OTP sender and existing OTP rate limits/hash/expiry controls; no new API key or environment variable.
+- Automated backend suite: 232 passed.
+\n\n## Patch 79 – Citizen AI Agentic Desk\n- Moved Civic Chat Intake from staff AI Agent Desk to Citizen Dashboard below the grievance submission action.\n- Preserved guided chat, language selection, voice transcription, AI analysis, draft review, and explicit confirmation flow.\n- Staff AI Agent Desk retains operational monitoring and staff tools.\n

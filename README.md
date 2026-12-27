@@ -329,3 +329,17 @@ Work orders carry a `WO-<grievance_id>` identifier and canonical department ID. 
 
 ### Patch 66 — Webhook execution and authenticated delivery
 For an authorised department integration, configure `DEPARTMENT_WEBHOOK_D001` through `DEPARTMENT_WEBHOOK_D020` with HTTPS endpoints. Optional `DEPARTMENT_WEBHOOK_Dxxx_TOKEN` and `DEPARTMENT_WEBHOOK_Dxxx_SECRET` environment variables enable bearer authentication and HMAC-SHA256 request signing. Keep secrets in deployment secret storage or an untracked local `.env`; never commit them. Requests include `X-Idempotency-Key` and `X-CivicResolve-Event`; the receiving system should deduplicate the idempotency key and validate the HMAC signature when configured. Retry behaviour uses exponential backoff and honours numeric `Retry-After` values up to one hour. Supervisors can inspect aggregate delivery state at `GET /api/supervisor/department-delivery`. See `PATCH_66_WEBHOOK_EXECUTION.md`. No live government endpoint was provided with this demo, so live external delivery remains unverified.
+
+
+## Patch 74 — Supervisor-created Officer Accounts
+
+Supervisor can now create an officer by entering the officer name, department, maximum open cases and a taluka mapped to that department. CivicResolve generates a department-scoped Officer ID and uses it as the initial password. Passwords are stored as salted PBKDF2 hashes. Officer login is supported for these managed accounts, and the officer session is scoped to the allocated department and taluka. See `PATCH_74_SUPERVISOR_OFFICER_ACCOUNTS.md` for details and the taluka-location matching limitation.
+
+**Deployment status:** Patch 74 is a local ZIP update only. It has not been pushed to GitHub or deployed to Render.
+
+
+## Patch 75 — Nanded location verification and taluka-aware officer assignment
+See `PATCH_75_NANDED_LOCATION_AND_TALUKA_WORKLOAD_ROUTING.md`. Citizen submissions now require one of the 16 Nanded talukas; GPS can auto-detect the locality through the backend Nominatim reverse-geocoding proxy. Officer assignment now balances open cases only among eligible managed officers in the exact department and taluka.
+
+### Patch 76 — AI deadline escalation
+Configure `CIVICRESOLVE_SUPERVISOR_EMAIL` with the official Supervisor email address. Existing `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` are reused. The AI deadline monitor sends one in-app reminder to the assigned officer during the final 24 hours (configurable with `OFFICER_DEADLINE_REMINDER_HOURS`) and queues one email to the Supervisor after an unresolved case passes its deadline. The Supervisor makes all disciplinary/restriction decisions; AI does not apply penalties automatically. See `PATCH_76_AI_DEADLINE_ESCALATION.md`.

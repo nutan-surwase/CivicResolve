@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from collections import defaultdict, deque
 from fastapi import Request
-import sqlite3, json, re, os, uuid, secrets, hashlib, hmac, time
+import sqlite3, json, re, os, uuid, secrets, hashlib, hmac, time, csv, urllib.request, urllib.parse, threading
 
 ROOT = os.path.dirname(__file__)
 # Load local environment settings before auth configuration is read.
@@ -73,6 +73,8 @@ def init_db():
         c.execute("""CREATE TABLE IF NOT EXISTS audit(
             id INTEGER PRIMARY KEY AUTOINCREMENT, grievance_id TEXT, actor TEXT, model TEXT,
             confidence REAL, timestamp TEXT, action TEXT, reasoning TEXT)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS geocode_cache(
+            cache_key TEXT PRIMARY KEY, response_json TEXT NOT NULL, cached_at TEXT NOT NULL)""")
         c.execute("""CREATE TABLE IF NOT EXISTS managed_officers(
             officer_id TEXT PRIMARY KEY, department TEXT NOT NULL, display_name TEXT NOT NULL,
             availability TEXT NOT NULL DEFAULT 'AVAILABLE', max_open_cases INTEGER NOT NULL DEFAULT 20,
@@ -84,6 +86,11 @@ def init_db():
         managed_columns = {r['name'] for r in c.execute('PRAGMA table_info(managed_officers)').fetchall()}
         if 'verification_status' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'DEMO'")
         if 'verification_reference' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN verification_reference TEXT DEFAULT ''")
+        if 'department_id' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN department_id TEXT DEFAULT ''")
+        if 'taluka_id' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN taluka_id TEXT DEFAULT ''")
+        if 'taluka_name' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN taluka_name TEXT DEFAULT ''")
+        if 'password_hash' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN password_hash TEXT DEFAULT ''")
+        if 'must_change_password' not in managed_columns: c.execute("ALTER TABLE managed_officers ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 1")
         c.execute("CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions(expires_at)")
         c.execute("""CREATE TABLE IF NOT EXISTS citizen_users(
             id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
@@ -92,6 +99,12 @@ def init_db():
         c.execute("""CREATE TABLE IF NOT EXISTS citizen_pending_registration(
             email TEXT NOT NULL, phone TEXT NOT NULL, full_name TEXT NOT NULL, created_at TEXT NOT NULL,
             PRIMARY KEY(email,phone))""")
+        c.execute("""CREATE TABLE IF NOT EXISTS supervisor_users(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, full_name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE, email_verified INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS supervisor_pending_registration(
+            email TEXT PRIMARY KEY, full_name TEXT NOT NULL, created_at TEXT NOT NULL)""")
         c.execute("""CREATE TABLE IF NOT EXISTS citizen_otps(
             id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, phone TEXT NOT NULL,
             otp_hash TEXT NOT NULL, purpose TEXT NOT NULL, expires_at REAL NOT NULL,
@@ -326,6 +339,17 @@ class CitizenOtpVerify(BaseModel):
     otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
     purpose: str = "register"
 
+class SupervisorRegisterStart(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=254)
+
+class SupervisorOtpStart(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+class SupervisorOtpVerify(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
 def resolve_session(authorization: str = ""):
     global _AUTH_SESSION_REQUESTS
     token = authorization.removeprefix("Bearer ").strip() if authorization else ""
@@ -402,6 +426,14 @@ def require_staff(authorization: str = Header(default="")):
 def staff_can_access_department(session, department):
     return bool(session and (session.get("role") == "supervisor" or session.get("department") == department))
 
+def staff_can_access_grievance(session, grievance):
+    if not staff_can_access_department(session, grievance.get("department") if isinstance(grievance, dict) else grievance["department"]):
+        return False
+    if session.get("role") != "officer" or not session.get("taluka"):
+        return True
+    location = grievance.get("location", "") if isinstance(grievance, dict) else grievance["location"]
+    return session["taluka"].strip().casefold() in str(location or "").casefold()
+
 def _officer_department_for_credentials(identifier, password, requested_department=""):
     """Authenticate an officer and return the department scope they are authorized to view."""
     if hmac.compare_digest(identifier.lower(), DEMO_OFFICER_ID.lower()) and hmac.compare_digest(password, DEMO_OFFICER_PASSWORD):
@@ -423,6 +455,31 @@ def _officer_department_for_credentials(identifier, password, requested_departme
             if requested_department and requested_department.strip() != department:
                 return None
             return department if department in DEPARTMENTS else None
+    return None
+
+def _hash_officer_password(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 240000).hex()
+    return f"pbkdf2_sha256$240000${salt}${digest}"
+
+def _verify_officer_password(password, encoded):
+    try:
+        algorithm, rounds, salt, expected = encoded.split("$", 3)
+        if algorithm != "pbkdf2_sha256": return False
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(rounds)).hex()
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError):
+        return False
+
+def _managed_officer_for_login(identifier, password, requested_department=""):
+    with db() as c:
+        rows = c.execute("SELECT * FROM managed_officers WHERE lower(officer_id)=lower(?)", (identifier,)).fetchall()
+        for row in rows:
+            if not row["password_hash"] or not _verify_officer_password(password, row["password_hash"]):
+                continue
+            if requested_department and requested_department.strip() != row["department"]:
+                return None
+            return row
     return None
 
 def _otp_hash(email, phone, otp):
@@ -637,6 +694,100 @@ def citizen_otp_login_verify(payload: CitizenOtpVerify):
     token=secrets.token_urlsafe(36); _store_auth_session(token,{"role":"citizen","identifier":email,"department":"","anonymous":False,"citizen_id":user["id"],"full_name":user["full_name"],"expires":now+SESSION_TTL})
     return {"access_token":token,"token_type":"bearer","role":"citizen","anonymous":False,"user":{"identifier":email,"full_name":user["full_name"],"role":"citizen"}}
 
+def _supervisor_issue_otp(email, purpose, full_name="Supervisor"):
+    email = email.strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(400, "Enter a valid email address.")
+    marker = "SUPERVISOR"
+    now = datetime.now(timezone.utc).timestamp()
+    otp = f"{secrets.randbelow(1000000):06d}"
+    with db() as c:
+        recent = c.execute("SELECT COUNT(*) n FROM citizen_otps WHERE email=? AND purpose LIKE 'supervisor_%' AND created_at>?", (email, now-600)).fetchone()["n"]
+        if recent >= 5:
+            raise HTTPException(429, "Too many OTP requests. Try again after 10 minutes.")
+        c.execute("DELETE FROM citizen_otps WHERE email=? AND purpose LIKE 'supervisor_%'", (email,))
+        c.execute("INSERT INTO citizen_otps(email,phone,otp_hash,purpose,expires_at,attempts,created_at) VALUES(?,?,?,?,?,?,?)",
+                  (email, marker, _otp_hash(email, marker, otp), purpose, now+300, 0, now))
+    try:
+        _send_otp_to_available_channels(email, marker, full_name, otp)
+    except Exception:
+        with db() as c:
+            c.execute("DELETE FROM citizen_otps WHERE email=? AND phone=? AND purpose=? AND created_at=?", (email, marker, purpose, now))
+        raise
+    return {"ok": True, "delivery_mode": "external", "message": "Supervisor verification code sent to the registered email. It expires in 5 minutes."}
+
+@app.post("/api/auth/supervisor/register/start", dependencies=[Depends(OTP_REQUEST_LIMIT)])
+def supervisor_register_start(payload: SupervisorRegisterStart):
+    email = payload.email.strip().lower()
+    name = payload.full_name.strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(400, "Enter a valid email address.")
+    with db() as c:
+        count = c.execute("SELECT COUNT(*) n FROM supervisor_users").fetchone()["n"]
+        if count:
+            raise HTTPException(409, "A Supervisor account is already registered. Use Already registered? Login with OTP.")
+        if c.execute("SELECT 1 FROM supervisor_pending_registration WHERE email=?", (email,)).fetchone() is None:
+            c.execute("DELETE FROM supervisor_pending_registration")
+        c.execute("INSERT OR REPLACE INTO supervisor_pending_registration(email,full_name,created_at) VALUES(?,?,?)", (email, name, datetime.now(timezone.utc).replace(tzinfo=None).isoformat()))
+    try:
+        return _supervisor_issue_otp(email, "supervisor_register", name)
+    except Exception:
+        with db() as c:
+            c.execute("DELETE FROM supervisor_pending_registration WHERE email=?", (email,))
+        raise
+
+@app.post("/api/auth/supervisor/register/verify", dependencies=[Depends(OTP_VERIFY_LIMIT)])
+def supervisor_register_verify(payload: SupervisorOtpVerify):
+    email = payload.email.strip().lower(); marker = "SUPERVISOR"; now = datetime.now(timezone.utc).timestamp(); incorrect = False
+    with db() as c:
+        if c.execute("SELECT COUNT(*) n FROM supervisor_users").fetchone()["n"]:
+            raise HTTPException(409, "A Supervisor account is already registered. Please log in with OTP.")
+        challenge = c.execute("SELECT * FROM citizen_otps WHERE email=? AND phone=? AND purpose='supervisor_register' ORDER BY id DESC LIMIT 1", (email, marker)).fetchone()
+        pending = c.execute("SELECT * FROM supervisor_pending_registration WHERE email=?", (email,)).fetchone()
+        if not challenge or challenge["expires_at"] < now or not pending:
+            raise HTTPException(400, "OTP expired or registration session not found. Start again.")
+        if challenge["attempts"] >= 5:
+            raise HTTPException(429, "OTP attempts exceeded. Request a new OTP.")
+        if not hmac.compare_digest(challenge["otp_hash"], _otp_hash(email, marker, payload.otp.strip())):
+            c.execute("UPDATE citizen_otps SET attempts=attempts+1 WHERE id=?", (challenge["id"],)); incorrect = True
+        else:
+            c.execute("INSERT INTO supervisor_users(full_name,email,email_verified,created_at) VALUES(?,?,1,?)", (pending["full_name"], email, datetime.now(timezone.utc).replace(tzinfo=None).isoformat()))
+            c.execute("DELETE FROM citizen_otps WHERE email=? AND phone=? AND purpose LIKE 'supervisor_%'", (email, marker))
+            c.execute("DELETE FROM supervisor_pending_registration WHERE email=?", (email,))
+            user = c.execute("SELECT id,full_name,email FROM supervisor_users WHERE email=?", (email,)).fetchone()
+    if incorrect:
+        raise HTTPException(400, "Incorrect OTP. Please try again.")
+    token = secrets.token_urlsafe(36); _store_auth_session(token, {"role":"supervisor", "identifier":email, "department":"", "anonymous":False, "supervisor_id":user["id"], "full_name":user["full_name"], "expires":now+SESSION_TTL})
+    return {"access_token":token,"token_type":"bearer","role":"supervisor","anonymous":False,"user":{"identifier":email,"full_name":user["full_name"],"role":"supervisor"}}
+
+@app.post("/api/auth/supervisor/otp-login/start", dependencies=[Depends(OTP_REQUEST_LIMIT)])
+def supervisor_otp_login_start(payload: SupervisorOtpStart):
+    email = payload.email.strip().lower()
+    with db() as c:
+        user = c.execute("SELECT full_name FROM supervisor_users WHERE email=?", (email,)).fetchone()
+    if not user:
+        raise HTTPException(404, "No Supervisor account found for this email address.")
+    return _supervisor_issue_otp(email, "supervisor_login", user["full_name"])
+
+@app.post("/api/auth/supervisor/otp-login/verify", dependencies=[Depends(OTP_VERIFY_LIMIT)])
+def supervisor_otp_login_verify(payload: SupervisorOtpVerify):
+    email = payload.email.strip().lower(); marker = "SUPERVISOR"; now = datetime.now(timezone.utc).timestamp(); incorrect = False
+    with db() as c:
+        challenge = c.execute("SELECT * FROM citizen_otps WHERE email=? AND phone=? AND purpose='supervisor_login' ORDER BY id DESC LIMIT 1", (email, marker)).fetchone()
+        user = c.execute("SELECT id,full_name,email FROM supervisor_users WHERE email=?", (email,)).fetchone()
+        if not challenge or challenge["expires_at"] < now or not user:
+            raise HTTPException(400, "OTP expired or Supervisor account not found. Request a new OTP.")
+        if challenge["attempts"] >= 5:
+            raise HTTPException(429, "OTP attempts exceeded. Request a new OTP.")
+        if not hmac.compare_digest(challenge["otp_hash"], _otp_hash(email, marker, payload.otp.strip())):
+            c.execute("UPDATE citizen_otps SET attempts=attempts+1 WHERE id=?", (challenge["id"],)); incorrect = True
+        else:
+            c.execute("DELETE FROM citizen_otps WHERE email=? AND phone=? AND purpose LIKE 'supervisor_%'", (email, marker))
+    if incorrect:
+        raise HTTPException(400, "Incorrect OTP. Please try again.")
+    token = secrets.token_urlsafe(36); _store_auth_session(token, {"role":"supervisor", "identifier":email, "department":"", "anonymous":False, "supervisor_id":user["id"], "full_name":user["full_name"], "expires":now+SESSION_TTL})
+    return {"access_token":token,"token_type":"bearer","role":"supervisor","anonymous":False,"user":{"identifier":email,"full_name":user["full_name"],"role":"supervisor"}}
+
 def _citizen_owns_grievance(c, citizen_id, grievance_id):
     if not citizen_id:
         return False
@@ -756,9 +907,14 @@ def auth_login(payload: LoginIn):
         valid = hmac.compare_digest(identifier.lower(), DEMO_CITIZEN_ID.lower()) and hmac.compare_digest(payload.password, DEMO_CITIZEN_PASSWORD)
         department = ""
     elif role == "officer":
-        assigned_department = _officer_department_for_credentials(identifier, payload.password, payload.department)
-        valid = assigned_department is not None
-        department = assigned_department or ""
+        managed_officer = _managed_officer_for_login(identifier, payload.password, payload.department)
+        if managed_officer:
+            valid = True
+            department = managed_officer["department"]
+        else:
+            assigned_department = _officer_department_for_credentials(identifier, payload.password, payload.department)
+            valid = assigned_department is not None
+            department = assigned_department or ""
         if not valid and hmac.compare_digest(identifier.lower(), DEMO_OFFICER_ID.lower()) and hmac.compare_digest(payload.password, DEMO_OFFICER_PASSWORD):
             raise HTTPException(403, "You are not authorized to access the selected department.")
     else:
@@ -770,6 +926,11 @@ def auth_login(payload: LoginIn):
     user = {"role": role, "identifier": identifier, "department": department,
             "anonymous": bool(payload.anonymous) if role == "citizen" else False,
             "expires": datetime.now(timezone.utc).timestamp() + SESSION_TTL}
+    if role == "officer" and managed_officer:
+        user["department_id"] = managed_officer["department_id"]
+        user["taluka_id"] = managed_officer["taluka_id"]
+        user["taluka"] = managed_officer["taluka_name"]
+        user["must_change_password"] = bool(managed_officer["must_change_password"])
     # The built-in demo citizen previously had no citizen_users row / citizen_id.
     # That meant submissions were saved globally but could not appear in the
     # account-scoped My Grievances query. Give the demo account a stable owner ID.
@@ -797,7 +958,8 @@ def auth_login(payload: LoginIn):
     _store_auth_session(token, user)
     return {"access_token": token, "token_type": "bearer", "role": role,
             "department": department, "anonymous": user["anonymous"],
-            "user": {"identifier": identifier, "role": role, "department": department}}
+            "user": {"identifier": identifier, "role": role, "department": department,
+                     "taluka": user.get("taluka", ""), "must_change_password": user.get("must_change_password", False)}}
 
 @app.get("/api/auth/me")
 def auth_me(authorization: str = Header(default="")):
@@ -822,6 +984,7 @@ class ComplaintIn(BaseModel):
     category_id: Optional[str] = Field(default=None, max_length=32)
     latitude: Optional[float] = Field(default=None, ge=-90, le=90)
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    taluka_id: str = Field(default="", max_length=16)
     confirmed: bool = False
 
 class DuplicateCheckIn(BaseModel):
@@ -851,12 +1014,11 @@ def classify(text):
     return "OTHER"
 
 class OfficerCreateIn(BaseModel):
-    officer_id: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     department: str = Field(min_length=2, max_length=120)
     display_name: str = Field(min_length=2, max_length=120)
     max_open_cases: int = Field(default=20, ge=1, le=500)
-    is_demo: bool = True
-    verification_reference: str = Field(default='', max_length=300)
+    taluka_id: str = Field(min_length=2, max_length=20)
+
 
 class OfficerUpdateIn(BaseModel):
     department: Optional[str] = Field(default=None, min_length=2, max_length=120)
@@ -907,7 +1069,19 @@ def _sync_officer_to_assignment_roster(c, officer):
 
 @app.get("/api/supervisor/departments")
 def supervisor_departments(session=Depends(require_role("supervisor"))):
-    return {"departments": DEPARTMENTS}
+    directory_path = os.path.join(os.path.dirname(__file__), "data", "department_directory.csv")
+    with open(directory_path, encoding="utf-8-sig", newline="") as f:
+        departments = [{"department_id": r["department_id"], "name": r["department_name"]} for r in csv.DictReader(f)]
+    return {"departments": departments}
+
+@app.get("/api/supervisor/departments/{department_id}/talukas")
+def supervisor_department_talukas(department_id: str, session=Depends(require_role("supervisor"))):
+    path = os.path.join(os.path.dirname(__file__), "data", "department_taluka_mapping.csv")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = [r for r in csv.DictReader(f) if r.get("department_id") == department_id and str(r.get("is_active", "true")).lower() == "true"]
+    if not rows:
+        raise HTTPException(404, "No talukas are mapped to this department.")
+    return {"talukas": [{"taluka_id": r["taluka_id"], "name": r["taluka_name"]} for r in rows]}
 
 @app.get("/api/supervisor/officers")
 def supervisor_list_officers(session=Depends(require_role("supervisor"))):
@@ -918,19 +1092,34 @@ def supervisor_list_officers(session=Depends(require_role("supervisor"))):
 @app.post("/api/supervisor/officers")
 def supervisor_create_officer(payload: OfficerCreateIn, session=Depends(require_role("supervisor"))):
     now=datetime.now(timezone.utc).isoformat()
+    directory_path = os.path.join(os.path.dirname(__file__), "data", "department_directory.csv")
+    with open(directory_path, encoding="utf-8-sig", newline="") as f:
+        department_row = next((r for r in csv.DictReader(f) if r["department_name"] == payload.department), None)
+    if not department_row:
+        raise HTTPException(400, "Choose a department from the department directory.")
+    mapping_path = os.path.join(os.path.dirname(__file__), "data", "department_taluka_mapping.csv")
+    with open(mapping_path, encoding="utf-8-sig", newline="") as f:
+        taluka_row = next((r for r in csv.DictReader(f) if r.get("department_id") == department_row["department_id"] and r.get("taluka_id") == payload.taluka_id and str(r.get("is_active", "true")).lower() == "true"), None)
+    if not taluka_row:
+        raise HTTPException(400, "Choose a taluka allocated to the selected department.")
     with db() as c:
-        if payload.department not in DEPARTMENTS:
-            raise HTTPException(400,"Choose a department from the department directory.")
-        if not payload.is_demo and not payload.verification_reference.strip():
-            raise HTTPException(400,"A verification reference is required for a non-demo officer record.")
-        verification_status = 'DEMO' if payload.is_demo else 'PENDING'
+        latest = c.execute("SELECT officer_id FROM managed_officers WHERE department_id=? ORDER BY officer_id DESC", (department_row["department_id"],)).fetchall()
+        used = []
+        for row in latest:
+            match = re.fullmatch(re.escape(department_row["department_id"]) + r"-OFF-(\d+)", row["officer_id"])
+            if match: used.append(int(match.group(1)))
+        officer_id = f"{department_row['department_id']}-OFF-{(max(used, default=0)+1):03d}"
+        initial_password = officer_id
+        password_hash = _hash_officer_password(initial_password)
         try:
-            c.execute("INSERT INTO managed_officers(officer_id,department,display_name,availability,max_open_cases,is_demo,verification_status,verification_reference,created_at,updated_at) VALUES(?,?,?,'AVAILABLE',?,?,?,?,?,?)",(payload.officer_id,payload.department,payload.display_name,payload.max_open_cases,int(payload.is_demo),verification_status,payload.verification_reference.strip(),now,now))
+            c.execute("""INSERT INTO managed_officers(officer_id,department,display_name,availability,max_open_cases,is_demo,verification_status,verification_reference,created_at,updated_at,department_id,taluka_id,taluka_name,password_hash,must_change_password)
+                         VALUES(?,?,?,'AVAILABLE',?,0,'VERIFIED','SUPERVISOR_CREATED',?,?,?,?,?,?,0)""",
+                      (officer_id,payload.department,payload.display_name,payload.max_open_cases,now,now,department_row["department_id"],payload.taluka_id,taluka_row["taluka_name"],password_hash))
         except sqlite3.IntegrityError:
-            raise HTTPException(409,"Officer ID already exists.")
-        created = c.execute("SELECT * FROM managed_officers WHERE officer_id=?", (payload.officer_id,)).fetchone()
+            raise HTTPException(409,"Could not create a unique Officer ID. Please retry.")
+        created = c.execute("SELECT * FROM managed_officers WHERE officer_id=?", (officer_id,)).fetchone()
         _sync_officer_to_assignment_roster(c, created)
-        return {"ok":True,"officer_id":payload.officer_id,"demo_account":payload.is_demo,"verification_status":verification_status,"assignment_roster_synced":True}
+    return {"ok":True,"officer_id":officer_id,"initial_password":initial_password,"department_id":department_row["department_id"],"department":payload.department,"taluka_id":payload.taluka_id,"taluka":taluka_row["taluka_name"],"max_open_cases":payload.max_open_cases,"must_change_password":False,"message":"Officer account created. Share the initial credentials securely with the officer."}
 
 @app.patch("/api/supervisor/officers/{officer_id}")
 def supervisor_update_officer(officer_id: str, payload: OfficerUpdateIn, session=Depends(require_role("supervisor"))):
@@ -964,6 +1153,75 @@ def supervisor_assign_officer(gid: str, payload: OfficerAssignIn, session=Depend
         audit(c,gid,"HUMAN_SUPERVISOR","supervisor-console",1.0,"OFFICER_ASSIGNED",f"Supervisor assigned case to {payload.officer_id}.")
         return {"ok":True,"grievance_id":gid,"assigned_to":payload.officer_id}
 
+# Nominatim is deliberately called only by this backend proxy. The service URL can
+# be switched without a frontend release, and successful reverse lookups are cached.
+_NOMINATIM_LOCK = threading.Lock()
+_NOMINATIM_LAST_REQUEST = 0.0
+_NOMINATIM_USER_AGENT = os.getenv("NOMINATIM_USER_AGENT", "CivicResolve/1.0 (citizen grievance location verification)")
+
+def _nanded_taluka_master():
+    path = os.path.join(ROOT, "data", "talukas.csv")
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+def _normalize_place(value):
+    return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
+
+def _reverse_geocode_nominatim(latitude, longitude):
+    global _NOMINATIM_LAST_REQUEST
+    cache_key = f"{latitude:.5f},{longitude:.5f}"
+    with db() as c:
+        cached = c.execute("SELECT response_json FROM geocode_cache WHERE cache_key=?", (cache_key,)).fetchone()
+        if cached:
+            return json.loads(cached["response_json"])
+    base = os.getenv("NOMINATIM_BASE_URL", "https://nominatim.openstreetmap.org").rstrip("/")
+    query = urllib.parse.urlencode({"lat": latitude, "lon": longitude, "format": "jsonv2", "zoom": 18, "addressdetails": 1})
+    req = urllib.request.Request(f"{base}/reverse?{query}", headers={"User-Agent": _NOMINATIM_USER_AGENT, "Accept": "application/json"})
+    with _NOMINATIM_LOCK:
+        wait = 1.05 - (time.monotonic() - _NOMINATIM_LAST_REQUEST)
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            with urllib.request.urlopen(req, timeout=12) as response:
+                raw = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            raise HTTPException(503, "Location lookup is temporarily unavailable. Please choose your Nanded taluka manually.") from exc
+        _NOMINATIM_LAST_REQUEST = time.monotonic()
+    address = raw.get("address") or {}
+    district = address.get("state_district") or address.get("district") or address.get("county") or ""
+    state = address.get("state") or ""
+    country = address.get("country") or ""
+    district_ok = _normalize_place(district) in {"nanded", "nandeddistrict"}
+    state_ok = _normalize_place(state) in {"maharashtra"}
+    country_ok = _normalize_place(country) in {"india"}
+    if not (district_ok and state_ok and country_ok):
+        result = {"valid": False, "message": "This location is outside Nanded district. Select a location within one of the 16 Nanded talukas.", "district": district, "state": state}
+    else:
+        candidates = [address.get(k) for k in ("county", "city_district", "municipality", "town", "village", "city", "suburb") if address.get(k) and _normalize_place(address.get(k)) not in {"nanded", "nandeddistrict"}]
+        master = _nanded_taluka_master()
+        matched = next((row for row in master if any(_normalize_place(row["taluka_name"]) == _normalize_place(candidate) or _normalize_place(row["taluka_name"]) in _normalize_place(candidate) for candidate in candidates)), None)
+        # Some OSM records identify the taluka as county while the district is state_district.
+        if not matched:
+            matched = next((row for row in master if any(_normalize_place(candidate) in _normalize_place(row["taluka_name"]) for candidate in candidates)), None)
+        if not matched:
+            result = {"valid": False, "message": "Nanded district was detected, but the taluka could not be confirmed. Please select your taluka manually.", "district": district, "state": state}
+        else:
+            locality = next((address.get(k) for k in ("village", "town", "city", "suburb", "neighbourhood", "road") if address.get(k)), matched["taluka_name"])
+            result = {"valid": True, "district": "Nanded", "taluka_id": matched["taluka_id"], "taluka": matched["taluka_name"], "locality": locality, "display_name": raw.get("display_name", ""), "latitude": latitude, "longitude": longitude, "attribution": "© OpenStreetMap contributors"}
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO geocode_cache(cache_key,response_json,cached_at) VALUES(?,?,?)", (cache_key, json.dumps(result, ensure_ascii=False), datetime.now(timezone.utc).isoformat()))
+    return result
+
+@app.get("/api/location/talukas")
+def location_talukas():
+    return {"district": "Nanded", "talukas": _nanded_taluka_master()}
+
+@app.get("/api/location/reverse")
+def reverse_location(latitude: float, longitude: float):
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+        raise HTTPException(400, "Invalid GPS coordinates.")
+    return _reverse_geocode_nominatim(latitude, longitude)
+
 @app.get("/api/health")
 def health():
     """Liveness probe: confirms that the API process is responding."""
@@ -985,7 +1243,7 @@ def dashboard(session=Depends(require_staff)):
         rows = c.execute("SELECT * FROM grievances ORDER BY created_at DESC").fetchall()
         data = [dict(r) for r in rows]
         if session.get("role") == "officer":
-            data = [item for item in data if item.get("department") == session.get("department")]
+            data = [item for item in data if staff_can_access_grievance(session, item)]
         import agentic
         for item in data:
             cat = agentic.STORE.cats.get(item.get("category_id", ""), {})
@@ -1068,6 +1326,19 @@ def create(payload: ComplaintIn, session=Depends(require_role("citizen")),
         raise HTTPException(400, "Citizen confirmation is required. Review the AI draft before submitting.")
     if not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", idempotency_key or ""):
         raise HTTPException(400, "A valid Idempotency-Key header is required for grievance submission.")
+    taluka_master = {row["taluka_id"]: row for row in _nanded_taluka_master()}
+    selected_taluka = taluka_master.get(payload.taluka_id)
+    if not selected_taluka:
+        raise HTTPException(400, "Choose a valid taluka from the 16 Nanded district talukas before submitting.")
+    if (payload.latitude is None) != (payload.longitude is None):
+        raise HTTPException(400, "Both GPS coordinates are required for location verification.")
+    if payload.latitude is not None and payload.longitude is not None:
+        verified_location = _reverse_geocode_nominatim(payload.latitude, payload.longitude)
+        if not verified_location.get("valid") or verified_location.get("taluka_id") != payload.taluka_id:
+            raise HTTPException(400, "Your GPS location does not match the selected Nanded taluka. Detect your location again or submit with a manually selected taluka and no GPS coordinates.")
+    # Keep the structured taluka in the canonical location string used by existing routing.
+    if selected_taluka["taluka_name"].casefold() not in (payload.location or "").casefold():
+        payload.location = f"{payload.location}, {selected_taluka['taluka_name']}, Nanded"
     scope = str(session.get("citizen_id") or session.get("identifier") or "anonymous")
     payload_data = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
     payload_hash = hashlib.sha256(json.dumps(payload_data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
@@ -1138,8 +1409,8 @@ def get_one(gid: str, session=Depends(require_staff)):
         row = c.execute("SELECT * FROM grievances WHERE id=?", (gid,)).fetchone()
         if not row: raise HTTPException(404, "Grievance not found")
         result = dict(row)
-        if not staff_can_access_department(session, result.get("department")):
-            raise HTTPException(403, "You can view cases assigned to your department only.")
+        if not staff_can_access_grievance(session, result):
+            raise HTTPException(403, "You can view cases assigned to your department and allocated taluka only.")
         import agentic
         cat = agentic.STORE.cats.get(result.get("category_id", ""), {})
         if result.get("sensitive") or cat.get("sensitive") or cat.get("identity_hiding"):
@@ -1149,10 +1420,10 @@ def get_one(gid: str, session=Depends(require_staff)):
 @app.get("/api/grievances/{gid}/trace")
 def trace(gid: str, session=Depends(require_staff)):
     with db() as c:
-        grievance = c.execute("SELECT department FROM grievances WHERE id=?", (gid,)).fetchone()
+        grievance = c.execute("SELECT department,location FROM grievances WHERE id=?", (gid,)).fetchone()
         if not grievance: raise HTTPException(404, "Grievance not found")
-        if not staff_can_access_department(session, grievance["department"]):
-            raise HTTPException(403, "You can view traces for your department only.")
+        if not staff_can_access_grievance(session, grievance):
+            raise HTTPException(403, "You can view traces for your department and allocated taluka only.")
         rows = c.execute("SELECT * FROM audit WHERE grievance_id=? ORDER BY id", (gid,)).fetchall()
         return [dict(r) for r in rows]
 
@@ -1173,8 +1444,8 @@ def update_status(gid: str, payload: StatusIn, x_officer_key: str = Header(defau
     with db() as c:
         row = c.execute("SELECT * FROM grievances WHERE id=?", (gid,)).fetchone()
         if not row: raise HTTPException(404,"Not found")
-        if staff_session and staff_session.get("role") == "officer" and staff_session.get("department") != row["department"]:
-            raise HTTPException(403, "You can update cases assigned to your department only.")
+        if staff_session and staff_session.get("role") == "officer" and not staff_can_access_grievance(staff_session, dict(row)):
+            raise HTTPException(403, "You can update cases assigned to your department and allocated taluka only.")
         previous_status = row["status"]
         if payload.status == previous_status:
             return {"ok": True, "status": previous_status, "notifications_sent": []}

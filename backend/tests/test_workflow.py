@@ -70,7 +70,7 @@ class GrievanceWorkflowTests(unittest.TestCase):
         payload = {
             'name': 'Workflow Citizen', 'language': 'English',
             'description': 'Water supply stopped in Ward 91 for three days',
-            'location': 'Ward 91', 'urgency': 'High', 'confirmed': True,
+            'location': 'Ward 91', 'taluka_id': 'T001', 'urgency': 'High', 'confirmed': True,
         }
         headers = {**self.citizen_headers, 'Idempotency-Key':'workflow-retry-key-0001'}
         first = self.client.post('/api/grievances', headers=headers, json=payload)
@@ -86,7 +86,7 @@ class GrievanceWorkflowTests(unittest.TestCase):
         payload = {
             'name': 'Workflow Citizen', 'language': 'English',
             'description': 'Water supply stopped in Ward 96 for three days',
-            'location': 'Ward 96', 'urgency': 'High', 'confirmed': True,
+            'location': 'Ward 96', 'taluka_id': 'T001', 'urgency': 'High', 'confirmed': True,
         }
         headers = {**self.citizen_headers, 'Idempotency-Key':'workflow-recovery-key-0001'}
         first = self.client.post('/api/grievances', headers=headers, json=payload)
@@ -120,7 +120,7 @@ class GrievanceWorkflowTests(unittest.TestCase):
         payload = {
             'name': 'Workflow Citizen', 'language': 'English',
             'description': 'Water supply stopped in Ward 95 for three days',
-            'location': 'Ward 95', 'urgency': 'High', 'confirmed': True,
+            'location': 'Ward 95', 'taluka_id': 'T001', 'urgency': 'High', 'confirmed': True,
         }
         model = main.ComplaintIn(**payload)
         payload_data = model.model_dump() if hasattr(model, 'model_dump') else model.dict()
@@ -144,7 +144,7 @@ class GrievanceWorkflowTests(unittest.TestCase):
         payload = {
             'name': 'Workflow Citizen', 'language': 'English',
             'description': 'Water supply stopped in Ward 92 for three days',
-            'location': 'Ward 92', 'urgency': 'High', 'confirmed': True,
+            'location': 'Ward 92', 'taluka_id': 'T001', 'urgency': 'High', 'confirmed': True,
         }
         headers = {**self.citizen_headers, 'Idempotency-Key':'workflow-conflict-key-0001'}
         first = self.client.post('/api/grievances', headers=headers, json=payload)
@@ -155,13 +155,13 @@ class GrievanceWorkflowTests(unittest.TestCase):
 
 
     def test_grievance_submission_requires_idempotency_key(self):
-        payload = {'name':'Workflow Citizen','language':'English','description':'Water supply stopped in Ward 93 for three days','location':'Ward 93','urgency':'High','confirmed':True}
+        payload = {'name':'Workflow Citizen','language':'English','description':'Water supply stopped in Ward 93 for three days','location':'Ward 93','taluka_id':'T001','urgency':'High','confirmed':True}
         response = self.client.post('/api/grievances', headers=self.citizen_headers, json=payload)
         self.assertEqual(response.status_code, 400)
         self.assertIn('Idempotency-Key', response.text)
 
     def test_in_progress_idempotency_key_rejects_concurrent_retry(self):
-        payload = {'name':'Workflow Citizen','language':'English','description':'Water supply stopped in Ward 94 for three days','location':'Ward 94','urgency':'High','confirmed':True}
+        payload = {'name':'Workflow Citizen','language':'English','description':'Water supply stopped in Ward 94 for three days','location':'Ward 94','taluka_id':'T001','urgency':'High','confirmed':True}
         key = 'workflow-pending-key-0001'
         with main.db() as conn:
             conn.execute("INSERT INTO grievance_idempotency(scope,idempotency_key,payload_hash,response_json,created_at) VALUES(?,?,?,?,?)",
@@ -173,7 +173,7 @@ class GrievanceWorkflowTests(unittest.TestCase):
         payload = {
             'name': 'Workflow Citizen', 'language': 'English',
             'description': 'Water supply stopped in Ward 88 for three days',
-            'location': 'Ward 88', 'urgency': 'High', 'confirmed': False,
+            'location': 'Ward 88', 'taluka_id': 'T001', 'urgency': 'High', 'confirmed': False,
         }
         unconfirmed = self.client.post('/api/grievances', headers=self.citizen_headers, json=payload)
         self.assertEqual(unconfirmed.status_code, 400)
