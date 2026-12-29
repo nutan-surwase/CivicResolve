@@ -1,0 +1,28 @@
+/* Plain public-service portal. Flat, sharp, no effects. */
+:root{--ink:#222;--muted:#555;--line:#bbb;--paper:#fff;--white:#fff;--navy:#003366;--teal:#00509e;--teal2:#eef3f8;--purple:#00509e;--purple-dark:#00509e;--purple-soft:#eef3f8;--purple-line:#bbb;--amber:#8a5a00;--red:#a40000;--green:#1d6b2f;--shadow:none;--chart-0:#00509e;--chart-1:#e07b00;--chart-2:#1d6b2f;--chart-3:#a40000;--font-ui:"Noto Sans","Noto Sans Devanagari",Verdana,sans-serif;--font-display:var(--font-ui)}
+,:before,*:after{border-radius:0!important;box-shadow:none!important;animation:none!important;transition:none!important;transform:none!important}
+.donut-chart,.donut-hole{border-radius:50%!important}
+body{background:#fff;font-size:14px}
+.eyebrow,.welcome-kicker,.stat-icon,.info-icon,.audio-pulse,.live,.avatar{display:none}
+.panel,.stat-card,.ag-panel,.auth-card,.welcome-card,.ag-box,.result-card,.pipe-step{background:#fff;border:1px solid #bbb}
+.panel-heading{border-bottom:1px solid #bbb;padding-bottom:8px}
+.page-heading h1{font-size:22px;color:#003366}
+.page-heading{border-bottom:2px solid #e07b00;padding-bottom:10px}
+.panel-heading h2,.ag-panel h2{font-size:16px}
+.stat-grid{gap:0}.stat-card strong{font-size:24px}
+th{background:#eef3f8;color:#222;text-transform:none;letter-spacing:0;font-size:13px}
+th,td{border:1px solid #bbb;font-size:13px}
+.pill,.ag-chip{background:none!important;padding:0;font-size:13px}
+.primary-btn,.ag-btn,.read-page-btn{background:#00509e;color:#fff;border:1px solid #003366}
+.action-btn,.voice-btn{background:#eee;color:#222;border:1px solid #888}
+input,select,textarea{border:1px solid #777!important}
+.text-btn{text-decoration:underline;color:#00509e}
+.language-welcome{background:#eef3f8}
+.role-choice.active{background:#eef3f8;border:2px solid #00509e}
+@media(min-width:701px){
+.sidebar{position:static;width:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:0 24px;border-bottom:4px solid #e07b00}
+.sidebar .brand{padding:12px 24px 12px 0}
+.sidebar nav{display:flex;flex-wrap:wrap;gap:0}
+.workspace-label,.sidebar-bottom,.nav-item span{display:none}
+.nav-item.active{background:#fff;color:#003366}
+.main{margin:0 auto;max-width:1150px}}

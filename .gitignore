@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+backend/grievance.db
+.env
+.pytest_cache/
+node_modules/

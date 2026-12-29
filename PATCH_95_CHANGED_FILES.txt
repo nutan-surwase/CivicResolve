@@ -1,0 +1,12 @@
+PATCH 95 changed files:
+- frontend/index.html
+- frontend/app.js
+- backend/main.py
+- backend/agentic.py
+- backend/.env.example
+- backend/tests/test_auth.py
+- backend/tests/test_deadline_escalation_workflow.py
+- README.md
+- SUPERVISOR_LOGIN_SETUP.md (new)
+- PATCH_95_SUPERVISOR_SINGLE_ACCOUNT_LOGIN.md (new)
+- PATCH_95_STATUS.md (new)

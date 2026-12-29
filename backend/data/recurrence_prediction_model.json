@@ -1,0 +1,46 @@
+{
+  "version": "civicresolve-recurrence-logistic-v1",
+  "features": [
+    "count_30d",
+    "count_90d",
+    "count_180d",
+    "unresolved_ratio",
+    "category_rate"
+  ],
+  "feature_mean": [
+    0.027417180031613038,
+    0.08200487641876716,
+    0.16174364901903926,
+    0.09122024994030088,
+    1.711753122765202
+  ],
+  "feature_scale": [
+    0.13575612448562724,
+    0.22680324311305167,
+    0.3010876757576851,
+    0.2861889771932427,
+    0.42282765639011033
+  ],
+  "weights": [
+    -2.0740236107667793,
+    -0.0473056273574601,
+    -0.10240299793713417,
+    -0.20985380132241543,
+    -0.04318283194027455,
+    -0.006001350356656743
+  ],
+  "training_snapshots": 12563,
+  "validation_snapshots": 3141,
+  "validation_positive_rate": 0.10283349251830627,
+  "decision_threshold": 0.09,
+  "validation_accuracy": 0.28844317096466093,
+  "validation_precision": 0.1176,
+  "validation_recall": 0.9102167182662538,
+  "validation_f1": 0.20828905419766205,
+  "validation_auc": 0.5628912541446297,
+  "validation_brier": 0.09166121504031693,
+  "split": "chronological 80/20 by monthly snapshot date",
+  "label": "at least one new report in same category/taluka/locality during next 90 days",
+  "data_origin": "SYNTHETIC_DEMO",
+  "warning": "Experimental recurrence prioritization model; synthetic-data validation is not production evidence."
+}

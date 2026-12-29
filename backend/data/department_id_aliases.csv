@@ -1,0 +1,9 @@
+legacy_department_id,canonical_department_id,department_name,status
+D01,D002,Water Supply Department,legacy_alias_only
+D02,D005,Electricity Distribution Department,legacy_alias_only
+D03,D003,Sanitation Department,legacy_alias_only
+D04,D001,Public Works Department,legacy_alias_only
+D05,D020,District Grievance Coordination Cell,legacy_alias_only
+D06,D004,Public Health Department,legacy_alias_only
+D07,D011,Education Department,legacy_alias_only
+D08,D020,District Grievance Coordination Cell,legacy_alias_only

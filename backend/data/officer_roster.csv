@@ -1,0 +1,61 @@
+officer_id,department_id,department_name,display_name,availability,max_open_cases,is_demo
+OFF-D001-001,D001,Public Works Department,Public Officer 1 (Demo),AVAILABLE,20,True
+OFF-D001-002,D001,Public Works Department,Public Officer 2 (Demo),AVAILABLE,20,True
+OFF-D001-003,D001,Public Works Department,Public Officer 3 (Demo),AVAILABLE,20,True
+OFF-D002-001,D002,Water Supply Department,Water Officer 1 (Demo),AVAILABLE,20,True
+OFF-D002-002,D002,Water Supply Department,Water Officer 2 (Demo),AVAILABLE,20,True
+OFF-D002-003,D002,Water Supply Department,Water Officer 3 (Demo),AVAILABLE,20,True
+OFF-D003-001,D003,Sanitation Department,Sanitation Officer 1 (Demo),AVAILABLE,20,True
+OFF-D003-002,D003,Sanitation Department,Sanitation Officer 2 (Demo),AVAILABLE,20,True
+OFF-D003-003,D003,Sanitation Department,Sanitation Officer 3 (Demo),AVAILABLE,20,True
+OFF-D004-001,D004,Public Health Department,Public Officer 1 (Demo),AVAILABLE,20,True
+OFF-D004-002,D004,Public Health Department,Public Officer 2 (Demo),AVAILABLE,20,True
+OFF-D004-003,D004,Public Health Department,Public Officer 3 (Demo),AVAILABLE,20,True
+OFF-D005-001,D005,Electricity Distribution Department,Electricity Officer 1 (Demo),AVAILABLE,20,True
+OFF-D005-002,D005,Electricity Distribution Department,Electricity Officer 2 (Demo),AVAILABLE,20,True
+OFF-D005-003,D005,Electricity Distribution Department,Electricity Officer 3 (Demo),AVAILABLE,20,True
+OFF-D006-001,D006,Revenue Department,Revenue Officer 1 (Demo),AVAILABLE,20,True
+OFF-D006-002,D006,Revenue Department,Revenue Officer 2 (Demo),AVAILABLE,20,True
+OFF-D006-003,D006,Revenue Department,Revenue Officer 3 (Demo),AVAILABLE,20,True
+OFF-D007-001,D007,Rural Development Department,Rural Officer 1 (Demo),AVAILABLE,20,True
+OFF-D007-002,D007,Rural Development Department,Rural Officer 2 (Demo),AVAILABLE,20,True
+OFF-D007-003,D007,Rural Development Department,Rural Officer 3 (Demo),AVAILABLE,20,True
+OFF-D008-001,D008,Municipal Administration,Municipal Officer 1 (Demo),AVAILABLE,20,True
+OFF-D008-002,D008,Municipal Administration,Municipal Officer 2 (Demo),AVAILABLE,20,True
+OFF-D008-003,D008,Municipal Administration,Municipal Officer 3 (Demo),AVAILABLE,20,True
+OFF-D009-001,D009,Women and Child Development Department,Women Officer 1 (Demo),AVAILABLE,20,True
+OFF-D009-002,D009,Women and Child Development Department,Women Officer 2 (Demo),AVAILABLE,20,True
+OFF-D009-003,D009,Women and Child Development Department,Women Officer 3 (Demo),AVAILABLE,20,True
+OFF-D010-001,D010,Social Justice Department,Social Officer 1 (Demo),AVAILABLE,20,True
+OFF-D010-002,D010,Social Justice Department,Social Officer 2 (Demo),AVAILABLE,20,True
+OFF-D010-003,D010,Social Justice Department,Social Officer 3 (Demo),AVAILABLE,20,True
+OFF-D011-001,D011,Education Department,Education Officer 1 (Demo),AVAILABLE,20,True
+OFF-D011-002,D011,Education Department,Education Officer 2 (Demo),AVAILABLE,20,True
+OFF-D011-003,D011,Education Department,Education Officer 3 (Demo),AVAILABLE,20,True
+OFF-D012-001,D012,Transport Department,Transport Officer 1 (Demo),AVAILABLE,20,True
+OFF-D012-002,D012,Transport Department,Transport Officer 2 (Demo),AVAILABLE,20,True
+OFF-D012-003,D012,Transport Department,Transport Officer 3 (Demo),AVAILABLE,20,True
+OFF-D013-001,D013,Agriculture Department,Agriculture Officer 1 (Demo),AVAILABLE,20,True
+OFF-D013-002,D013,Agriculture Department,Agriculture Officer 2 (Demo),AVAILABLE,20,True
+OFF-D013-003,D013,Agriculture Department,Agriculture Officer 3 (Demo),AVAILABLE,20,True
+OFF-D014-001,D014,Animal Husbandry Department,Animal Officer 1 (Demo),AVAILABLE,20,True
+OFF-D014-002,D014,Animal Husbandry Department,Animal Officer 2 (Demo),AVAILABLE,20,True
+OFF-D014-003,D014,Animal Husbandry Department,Animal Officer 3 (Demo),AVAILABLE,20,True
+OFF-D015-001,D015,Food and Civil Supplies Department,Food Officer 1 (Demo),AVAILABLE,20,True
+OFF-D015-002,D015,Food and Civil Supplies Department,Food Officer 2 (Demo),AVAILABLE,20,True
+OFF-D015-003,D015,Food and Civil Supplies Department,Food Officer 3 (Demo),AVAILABLE,20,True
+OFF-D016-001,D016,Police / Public Safety Liaison,Police Officer 1 (Demo),AVAILABLE,20,True
+OFF-D016-002,D016,Police / Public Safety Liaison,Police Officer 2 (Demo),AVAILABLE,20,True
+OFF-D016-003,D016,Police / Public Safety Liaison,Police Officer 3 (Demo),AVAILABLE,20,True
+OFF-D017-001,D017,District Women Support Cell,District Officer 1 (Demo),AVAILABLE,20,True
+OFF-D017-002,D017,District Women Support Cell,District Officer 2 (Demo),AVAILABLE,20,True
+OFF-D017-003,D017,District Women Support Cell,District Officer 3 (Demo),AVAILABLE,20,True
+OFF-D018-001,D018,District Child Protection Unit,District Officer 1 (Demo),AVAILABLE,20,True
+OFF-D018-002,D018,District Child Protection Unit,District Officer 2 (Demo),AVAILABLE,20,True
+OFF-D018-003,D018,District Child Protection Unit,District Officer 3 (Demo),AVAILABLE,20,True
+OFF-D019-001,D019,Disaster Management Cell,Disaster Officer 1 (Demo),AVAILABLE,20,True
+OFF-D019-002,D019,Disaster Management Cell,Disaster Officer 2 (Demo),AVAILABLE,20,True
+OFF-D019-003,D019,Disaster Management Cell,Disaster Officer 3 (Demo),AVAILABLE,20,True
+OFF-D020-001,D020,District Grievance Coordination Cell,District Officer 1 (Demo),AVAILABLE,20,True
+OFF-D020-002,D020,District Grievance Coordination Cell,District Officer 2 (Demo),AVAILABLE,20,True
+OFF-D020-003,D020,District Grievance Coordination Cell,District Officer 3 (Demo),AVAILABLE,20,True

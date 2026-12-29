@@ -1,0 +1,59 @@
+department_id,department_name,sla_days,category_id,configuration_source
+D001,Public Works Department,7,,existing_department_sla_preserved
+D002,Water Supply Department,3,,existing_department_sla_preserved
+D003,Sanitation Department,2,,existing_department_sla_preserved
+D004,Public Health Department,2,,existing_department_sla_preserved
+D005,Electricity Distribution Department,2,,existing_department_sla_preserved
+D006,Revenue Department,15,,derived_demo_fallback_from_category_max
+D007,Rural Development Department,7,,derived_demo_fallback_from_category_max
+D008,Municipal Administration,7,,derived_demo_fallback_from_category_max
+D009,Women and Child Development Department,5,,demo_fallback_5_days_no_category_sla
+D010,Social Justice Department,10,,derived_demo_fallback_from_category_max
+D011,Education Department,5,,existing_department_sla_preserved
+D012,Transport Department,5,,derived_demo_fallback_from_category_max
+D013,Agriculture Department,7,,derived_demo_fallback_from_category_max
+D014,Animal Husbandry Department,3,,derived_demo_fallback_from_category_max
+D015,Food and Civil Supplies Department,7,,derived_demo_fallback_from_category_max
+D016,Police / Public Safety Liaison,1,,derived_demo_fallback_from_category_max
+D017,District Women Support Cell,1,,derived_demo_fallback_from_category_max
+D018,District Child Protection Unit,1,,derived_demo_fallback_from_category_max
+D019,Disaster Management Cell,1,,derived_demo_fallback_from_category_max
+D020,District Grievance Coordination Cell,1,,existing_department_sla_preserved
+D001,Public Works Department,5,C001,category_master_sla_preserved
+D001,Public Works Department,7,C002,category_master_sla_preserved
+D002,Water Supply Department,3,C003,category_master_sla_preserved
+D002,Water Supply Department,5,C004,category_master_sla_preserved
+D002,Water Supply Department,2,C005,category_master_sla_preserved
+D003,Sanitation Department,2,C006,category_master_sla_preserved
+D003,Sanitation Department,4,C007,category_master_sla_preserved
+D003,Sanitation Department,2,C008,category_master_sla_preserved
+D005,Electricity Distribution Department,5,C009,category_master_sla_preserved
+D005,Electricity Distribution Department,1,C010,category_master_sla_preserved
+D004,Public Health Department,5,C011,category_master_sla_preserved
+D004,Public Health Department,2,C012,category_master_sla_preserved
+D006,Revenue Department,10,C013,category_master_sla_preserved
+D006,Revenue Department,15,C014,category_master_sla_preserved
+D007,Rural Development Department,7,C015,category_master_sla_preserved
+D008,Municipal Administration,7,C016,category_master_sla_preserved
+D017,District Women Support Cell,1,C017,category_master_sla_preserved
+D018,District Child Protection Unit,1,C018,category_master_sla_preserved
+D010,Social Justice Department,10,C019,category_master_sla_preserved
+D011,Education Department,7,C020,category_master_sla_preserved
+D012,Transport Department,5,C021,category_master_sla_preserved
+D013,Agriculture Department,7,C022,category_master_sla_preserved
+D013,Agriculture Department,5,C023,category_master_sla_preserved
+D014,Animal Husbandry Department,3,C024,category_master_sla_preserved
+D015,Food and Civil Supplies Department,7,C025,category_master_sla_preserved
+D016,Police / Public Safety Liaison,1,C026,category_master_sla_preserved
+D019,Disaster Management Cell,1,C027,category_master_sla_preserved
+D020,District Grievance Coordination Cell,3,C028,category_master_sla_preserved
+D020,District Grievance Coordination Cell,5,C029,category_master_sla_preserved
+D004,Public Health Department,3,C030,category_master_sla_preserved
+D002,Water Supply Department,3,WATER,category_master_sla_preserved
+,,2,ELECTRICITY,category_master_sla_preserved
+,,2,SANITATION,category_master_sla_preserved
+D001,Public Works Department,7,ROADS,category_master_sla_preserved
+,,5,EDUCATION,category_master_sla_preserved
+,,1,SAFETY,category_master_sla_preserved
+,,2,HEALTH,category_master_sla_preserved
+,,5,OTHER,category_master_sla_preserved
